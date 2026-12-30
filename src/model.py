@@ -15,11 +15,22 @@ MODEL_PATH = Path("artifacts/sinogrammar_model.joblib")
 METRICS_PATH = Path("artifacts/metrics.json")
 
 
+def normalize_chinese_text(text: str) -> str:
+    """Remove whitespace so segmented corpus text matches ordinary user input."""
+    return "".join(text.split())
+
+
 def build_pipeline(analyzer: str = "char") -> Pipeline:
     if analyzer == "char":
-        vectorizer = TfidfVectorizer(analyzer="char", ngram_range=(1, 3), min_df=2, sublinear_tf=True)
+        vectorizer = TfidfVectorizer(
+            analyzer="char",
+            preprocessor=normalize_chinese_text,
+            ngram_range=(1, 3),
+            min_df=2,
+            sublinear_tf=True,
+        )
     elif analyzer == "word":
-        vectorizer = TfidfVectorizer(analyzer="word", token_pattern=r"(?u)\b\w+\b", ngram_range=(1, 2), min_df=2, sublinear_tf=True)
+        vectorizer = TfidfVectorizer(analyzer="word", token_pattern=r"(?u)\\b\\w+\\b", ngram_range=(1, 2), min_df=2, sublinear_tf=True)
     else:
         raise ValueError("analyzer must be 'char' or 'word'")
     classifier = OneVsRestClassifier(LinearSVC(class_weight="balanced", random_state=42))
@@ -67,7 +78,7 @@ def train_final_model(data_dir: Path = Path("data/raw")) -> dict:
         "dataset": "CMLGED",
         "dataset_rows": int(len(dataset)),
         "labels": LABELS,
-        "primary_features": "Character TF-IDF n-grams (1, 3)",
+        "primary_features": "Character TF-IDF n-grams (1, 3), with whitespace normalization",
         "classifier": "OneVsRest LinearSVC with balanced class weights",
         "decision_rule": "LinearSVC default decision threshold; scores are not probabilities",
         "cross_validation": {
