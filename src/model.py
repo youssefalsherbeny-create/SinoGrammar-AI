@@ -30,7 +30,7 @@ def build_pipeline(analyzer: str = "char") -> Pipeline:
             sublinear_tf=True,
         )
     elif analyzer == "word":
-        vectorizer = TfidfVectorizer(analyzer="word", token_pattern=r"(?u)\\b\\w+\\b", ngram_range=(1, 2), min_df=2, sublinear_tf=True)
+        vectorizer = TfidfVectorizer(analyzer="word", token_pattern=r"(?u)\b\w+\b", ngram_range=(1, 2), min_df=2, sublinear_tf=True)
     else:
         raise ValueError("analyzer must be 'char' or 'word'")
     classifier = OneVsRestClassifier(LinearSVC(class_weight="balanced", random_state=42))
