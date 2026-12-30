@@ -18,10 +18,11 @@ It does not translate sentences, teach vocabulary, locate exact error spans, or 
 ## Method
 
 1. Download the five official CMLGED data folds.
-2. Convert sentence text into TF-IDF character n-gram features.
-3. Train a One-vs-Rest Linear Support Vector Machine (Linear SVM).
-4. Evaluate with five-fold cross-validation.
-5. Fit a final model on all five folds for the demo app.
+2. Normalize whitespace in character-model inputs so segmented corpus sentences and ordinary unsegmented user input are represented consistently.
+3. Convert sentence text into TF-IDF character n-gram features.
+4. Train a One-vs-Rest Linear Support Vector Machine (Linear SVM).
+5. Evaluate with five-fold cross-validation.
+6. Fit a final model on all five folds for the demo app.
 
 The primary model uses character n-grams (1, 3). A word n-gram (1, 2) model is evaluated as a secondary comparison. Each TF-IDF vectorizer is fitted only on its training folds to avoid cross-validation leakage.
 
@@ -103,10 +104,9 @@ SinoGrammar-AI/
 ├── scripts/
 │   ├── download_data.py
 │   └── train_model.py
-├── tests/
-│   ├── test_data.py
-│   └── test_model.py
-└── .github/workflows/ci.yml
+└── tests/
+    ├── test_data.py
+    └── test_model.py
 ~~~
 
 ## Citation
