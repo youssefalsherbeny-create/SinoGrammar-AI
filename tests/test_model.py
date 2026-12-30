@@ -12,3 +12,9 @@ def test_character_pipeline_fits_and_returns_four_labels():
     prediction = model.predict(["我 喜歡 中文"])
     assert prediction.shape == (1, 4)
     assert set(np.unique(prediction)).issubset({0, 1})
+
+
+def test_character_vectorizer_ignores_whitespace():
+    vectorizer = build_pipeline("char").named_steps["tfidf"]
+    features = vectorizer.fit_transform(["我 喜歡 中文", "我喜歡中文"])
+    assert (features[0] != features[1]).nnz == 0
