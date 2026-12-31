@@ -70,7 +70,7 @@ python -m scripts.download_data
 python -m scripts.train_model
 ```
 
-The official data is downloaded into `data/raw/`. The trained model and evaluation metrics are saved in `artifacts/`.
+The official data is downloaded into `data/raw/`. The trained model and evaluation metrics are saved in `artifacts/`. The packaging command creates `artifacts/SinoGrammar-AI-VSCode.zip` with the source, setup files, model, and metrics.
 
 ### 4. Launch the application
 
@@ -116,7 +116,8 @@ SinoGrammar-AI/
 │   └── sinogrammar_model.joblib
 ├── scripts/
 │   ├── download_data.py
-│   └── train_model.py
+│   ├── train_model.py
+│   └── package_project.py
 ├── src/
 │   ├── __init__.py
 │   ├── data.py
