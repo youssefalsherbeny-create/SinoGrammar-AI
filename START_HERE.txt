@@ -6,7 +6,7 @@ SINOGRAMMAR AI — START HERE
 3. Open Terminal > New Terminal.
 4. Create a virtual environment:
 
-   py -3.11 -m venv .venv
+   py -3.11.18 -m venv .venv
 
 5. Activate it in PowerShell:
 
@@ -27,8 +27,10 @@ SINOGRAMMAR AI — START HERE
 
 8. Open the local URL printed in the terminal (usually http://localhost:8501).
 
-The ZIP contains the trained model and measured evaluation metrics, so you do not
-need to download the dataset or train again just to launch the demo.
+The CI-generated ZIP contains the trained model and measured evaluation metrics,
+so you do not need to download the dataset or train again just to launch the demo.
+For a plain source checkout, the app fetches the checksum-verified pretrained model
+from the project's public GitHub Release on first startup.
 
 To reproduce training from the official CMLGED dataset:
 
