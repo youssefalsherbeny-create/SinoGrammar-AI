@@ -23,9 +23,9 @@ jobs:
       - name: Run tests
         run: python -m pytest -q
       - name: Download official dataset
-        run: python scripts/download_data.py
+        run: python -m scripts.download_data
       - name: Train and evaluate
-        run: python scripts/train_model.py
+        run: python -m scripts.train_model
       - name: Upload trained model and metrics
         uses: actions/upload-artifact@v4
         with:
