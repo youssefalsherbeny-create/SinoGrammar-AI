@@ -25,7 +25,7 @@ LABEL_INFO = {
 
 @st.cache_resource(show_spinner=False)
 def get_model():
-    """Load the checked-in trained model once per Streamlit process."""
+    """Load the locally generated trained model once per Streamlit process."""
     return load_trained_model()
 
 
