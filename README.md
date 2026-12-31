@@ -2,6 +2,8 @@
 
 **A Chinese learner grammar error-type classification research prototype**
 
+**Live demo:** Not deployed yet.
+
 SinoGrammar AI analyzes a Chinese learner sentence and predicts which of four annotated grammatical error categories may be present. It is a **multi-label classification** task: one sentence can receive more than one category.
 
 > **Scope:** this project classifies error types. It does not produce corrected sentences, locate exact error spans, translate text, or certify that a sentence is grammatically correct.
@@ -39,7 +41,7 @@ The corpus reflects Traditional Chinese learner writing in a Taiwanese context. 
 
 ## Quick start — Windows / VS Code
 
-Use Python 3.10 or newer. Open this folder in Visual Studio Code, then open **Terminal → New Terminal**.
+Use **Python 3.11 or newer**. Open this folder in Visual Studio Code, then open **Terminal → New Terminal**.
 
 ### 1. Create and activate a virtual environment
 
@@ -65,12 +67,14 @@ python -m pip install -r requirements.txt
 
 ### 3. Download data and train the model
 
+For a source checkout from GitHub, the trained model is generated locally and is not checked into the repository. Run both commands below before starting the app:
+
 ```powershell
 python -m scripts.download_data
 python -m scripts.train_model
 ```
 
-The official data is downloaded into `data/raw/`. The trained model and evaluation metrics are saved in `artifacts/`. The packaging command creates `artifacts/SinoGrammar-AI-VSCode.zip` with the source, setup files, model, and metrics.
+The official data is downloaded into `data/raw/`. The trained model and evaluation metrics are generated in `artifacts/`. The packaging command creates `artifacts/SinoGrammar-AI-VSCode.zip` with the source, setup files, model, and metrics.
 
 ### 4. Launch the application
 
@@ -79,8 +83,6 @@ python -m streamlit run app.py
 ```
 
 Streamlit prints a local URL (normally http://localhost:8501). Open it in your browser.
-
-A pre-trained model and metrics are included in the prepared VS Code project ZIP. If you are using a source-only checkout from GitHub, run the download and training commands above before launching the app.
 
 ## Evaluation
 
@@ -99,7 +101,20 @@ The most recent verified baseline run produced:
 | Character TF-IDF | 0.507 | 0.420 | 0.197 |
 | Word TF-IDF baseline | 0.499 | 0.422 | 0.189 |
 
+**Character-model F1 by error category**
+
+| Error category | Label | F1 |
+|---|:---:|---:|
+| Missing words | M | 0.528 |
+| Redundant words | R | 0.368 |
+| Word selection | S | 0.617 |
+| Word order | W | 0.169 |
+
 These are cross-validation results on CMLGED, not a guarantee of real-world performance. The workflow re-runs training and uploads the model and metrics as a GitHub Actions artifact.
+
+## How this was built
+
+This prototype was built in one evening with AI assistance (ChatGPT). The design, the dataset choice and every reported number were reviewed and reproduced by me.
 
 ## Project structure
 
