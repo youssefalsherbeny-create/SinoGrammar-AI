@@ -151,7 +151,7 @@ def train_final_model(data_dir: Path | None = None) -> dict:
         ],
     }
     METRICS_PATH.write_text(
-        json.dumps(results, ensure_ascii=False, indent=2),
+        json.dumps(results, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
     return results
