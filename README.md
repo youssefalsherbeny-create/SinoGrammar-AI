@@ -41,7 +41,7 @@ The corpus reflects Traditional Chinese learner writing in a Taiwanese context. 
 
 ## Quick start — Windows / VS Code
 
-Use **Python 3.11.18** to match the pinned model environment. Open this folder in Visual Studio Code, then open **Terminal → New Terminal**.
+Use **Python 3.11.18** and **scikit-learn 1.9.1** to match the pinned model environment. These versions are pinned in CI, Render, and `requirements.txt`. Open this folder in Visual Studio Code, then open **Terminal → New Terminal**.
 
 ### 1. Create and activate a virtual environment
 
@@ -142,6 +142,7 @@ SinoGrammar-AI/
 │   ├── data.py
 │   └── model.py
 ├── tests/
+│   ├── test_app.py
 │   ├── test_data.py
 │   └── test_model.py
 ├── app.py
