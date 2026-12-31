@@ -90,12 +90,13 @@ def render_metrics(metrics: dict) -> None:
 
 
 def main() -> None:
-        st.set_page_config(
-            page_title="SinoGrammar AI",
-            page_icon="🔎",
-            layout="wide",
-            initial_sidebar_state="expanded",
-        )
+    st.set_page_config(
+        page_title="SinoGrammar AI",
+        page_icon="🔎",
+        layout="wide",
+        initial_sidebar_state="expanded",
+    )
+
     st.markdown(
         """
         <style>
