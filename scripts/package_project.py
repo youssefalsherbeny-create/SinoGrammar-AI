@@ -14,6 +14,7 @@ INCLUDE_FILES = [
     "README.md",
     "START_HERE.txt",
     "LICENSE",
+    ".gitignore",
     "pyproject.toml",
 ]
 INCLUDE_DIRS = [
