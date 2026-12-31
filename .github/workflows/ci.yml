@@ -1,5 +1,9 @@
 name: test-and-train
 
+concurrency:
+  group: sinogrammar-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches: [main]
