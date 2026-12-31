@@ -2,7 +2,7 @@
 
 **A Chinese learner grammar error-type classification research prototype**
 
-**Live demo:** Not deployed yet.
+**Live demo:** Not deployed yet. A Render deployment blueprint is included; see [DEPLOYMENT.md](DEPLOYMENT.md).
 
 SinoGrammar AI analyzes a Chinese learner sentence and predicts which of four annotated grammatical error categories may be present. It is a **multi-label classification** task: one sentence can receive more than one category.
 
@@ -74,7 +74,7 @@ python -m scripts.download_data
 python -m scripts.train_model
 ```
 
-The official data is downloaded into `data/raw/`. The trained model and evaluation metrics are generated in `artifacts/`. The packaging command creates `artifacts/SinoGrammar-AI-VSCode.zip` with the source, setup files, model, and metrics.
+The official data is downloaded into `data/raw/`. The trained model is generated at `artifacts/sinogrammar_model.joblib`. The repository includes `artifacts/metrics.json` as a reference snapshot of the latest verified evaluation; the training command regenerates this file. The packaging command creates `artifacts/SinoGrammar-AI-VSCode.zip` with the source, setup files, model, and metrics.
 
 ### 4. Launch the application
 
@@ -112,6 +112,10 @@ The most recent verified baseline run produced:
 
 These are cross-validation results on CMLGED, not a guarantee of real-world performance. The workflow re-runs training and uploads the model and metrics as a GitHub Actions artifact.
 
+## Deployment
+
+A Render Blueprint is provided in `render.yaml`. It installs the pinned dependencies, downloads CMLGED, trains the model during the build, and then starts Streamlit. See [DEPLOYMENT.md](DEPLOYMENT.md) for the deployment steps and limitations. A public demo URL will be added here only after a deployment has completed and been tested.
+
 ## How this was built
 
 This prototype was built in one evening with AI assistance (ChatGPT). The design, the dataset choice and every reported number were reviewed and reproduced by me.
@@ -123,12 +127,8 @@ SinoGrammar-AI/
 ├── .github/workflows/ci.yml
 ├── .streamlit/config.toml
 ├── .vscode/
-│   ├── extensions.json
-│   ├── launch.json
-│   └── settings.json
 ├── artifacts/
-│   ├── metrics.json
-│   └── sinogrammar_model.joblib
+│   └── metrics.json              # tracked evaluation snapshot
 ├── scripts/
 │   ├── download_data.py
 │   ├── train_model.py
@@ -141,11 +141,15 @@ SinoGrammar-AI/
 │   ├── test_data.py
 │   └── test_model.py
 ├── app.py
+├── render.yaml
+├── DEPLOYMENT.md
 ├── requirements.txt
 ├── pyproject.toml
 ├── START_HERE.txt
 └── README.md
 ```
+
+The trained `sinogrammar_model.joblib` is generated locally or during deployment and is intentionally not committed to Git.
 
 ## Quality checks
 
