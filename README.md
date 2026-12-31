@@ -1,118 +1,156 @@
 # SinoGrammar AI
 
-**An AI-Powered Chinese Grammar Error-Type Classifier**
+**A Chinese learner grammar error-type classification research prototype**
 
-SinoGrammar AI is a machine-learning research prototype that predicts which of four annotated grammatical error types may be present in a Chinese learner sentence. This is a multi-label task: a sentence can receive more than one label.
+SinoGrammar AI analyzes a Chinese learner sentence and predicts which of four annotated grammatical error categories may be present. It is a **multi-label classification** task: one sentence can receive more than one category.
 
-It does not translate sentences, teach vocabulary, locate exact error spans, or generate corrections.
+> **Scope:** this project classifies error types. It does not produce corrected sentences, locate exact error spans, translate text, or certify that a sentence is grammatically correct.
 
-## Supported labels
+## Demo capabilities
 
-| Label | Meaning |
-|---|---|
-| M | Missing words |
-| R | Redundant words |
-| S | Word selection |
-| W | Word order |
+- Accepts a Chinese sentence in the Streamlit interface.
+- Predicts four CMLGED categories: missing words (M), redundant words (R), word selection (S), and word order (W).
+- Shows measured cross-validation metrics and per-category F1 scores.
+- Uses character TF-IDF n-grams to reduce dependence on whitespace tokenization.
+- Includes a word n-gram baseline for comparison.
 
-## Method
+## Model architecture
 
-1. Download the five official CMLGED data folds.
-2. Normalize whitespace in character-model inputs so segmented corpus sentences and ordinary unsegmented user input are represented consistently.
-3. Convert sentence text into TF-IDF character n-gram features.
-4. Train a One-vs-Rest Linear Support Vector Machine (Linear SVM).
-5. Evaluate with five-fold cross-validation.
-6. Fit a final model on all five folds for the demo app.
+1. Load and validate the five official CMLGED folds.
+2. Normalize whitespace for the character-based model.
+3. Convert text into character TF-IDF n-grams (1–3).
+4. Train a One-vs-Rest Linear Support Vector Classifier with balanced class weights.
+5. Evaluate using the five official folds. Each fold is held out once, and its vectorizer is fitted only on the corresponding training data.
+6. Fit the final model on all five folds and save the model and measured metrics.
 
-The primary model uses character n-grams (1, 3). A word n-gram (1, 2) model is evaluated as a secondary comparison. Each TF-IDF vectorizer is fitted only on its training folds to avoid cross-validation leakage.
-
-Linear SVM decision scores are not probabilities. The app does not display confidence percentages.
+The word n-gram baseline uses word TF-IDF n-grams (1–2). Linear SVM decision scores are not probabilities, so the application does not display confidence percentages.
 
 ## Dataset
 
-This project uses the Chinese Multi-Label Grammatical Error Detection (CMLGED) corpus: 19,546 segmented learner sentences with four binary error-type labels.
+This project uses the **Chinese Multi-Label Grammatical Error Detection (CMLGED)** corpus.
 
-- Official repository: https://github.com/NYCU-NLP/CMLGED
-- Files: CMLGED1.txt through CMLGED5.txt
-- Paper: Tzu-Mi Lin, Chao-Yi Chen, Lung-Hao Lee, and Yuen-Hsien Tseng (2022), Evaluating the Performance of Chinese Multi-Label Grammatical Error Detection Using Deep Neural Networks, Proceedings of the 30th International Conference on Computers in Education, pp. 524–526.
+- 19,546 segmented learner sentences.
+- Four binary labels: M, R, S, W.
+- Five official data files: `CMLGED1.txt` through `CMLGED5.txt`.
+- Official dataset repository: https://github.com/NYCU-NLP/CMLGED
+- Research paper: Lin, T.-M., Chen, C.-Y., Lee, L.-H., & Tseng, Y.-H. (2022), *Evaluating the Performance of Chinese Multi-Label Grammatical Error Detection Using Deep Neural Networks*, Proceedings of the 30th International Conference on Computers in Education, pp. 524–526.
 
-The corpus is based on Taiwanese learner writing and uses Traditional Chinese. Results should not be assumed to generalize to Simplified Chinese, native writing, or every learner population.
+The corpus reflects Traditional Chinese learner writing in a Taiwanese context. Performance must not be assumed to generalize to Simplified Chinese, native writing, or other learner populations. Dataset access and citation terms belong to the dataset owners; the MIT license in this repository applies to this project's source code only.
 
-The raw dataset files are downloaded when needed and are excluded from this repository. The downloader validates required columns, non-empty sentences, binary labels, and the presence of at least one annotated label per row. This project does not redistribute the dataset. Consult the original repository and paper for dataset terms and citation requirements.
+## Quick start — Windows / VS Code
 
-## Run locally
+Use Python 3.10 or newer. Open this folder in Visual Studio Code, then open **Terminal → New Terminal**.
 
-Requires Python 3.10 or newer.
+### 1. Create and activate a virtual environment
 
-~~~bash
-git clone https://github.com/youssefalsherbeny-create/SinoGrammar-AI.git
-cd SinoGrammar-AI
-python -m venv .venv
-~~~
+PowerShell:
 
-Activate the environment:
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
 
-- Windows PowerShell: .venv/Scripts/Activate.ps1
-- macOS/Linux: source .venv/bin/activate
+If PowerShell blocks activation, use Command Prompt:
 
-Install, download, and train:
+```bat
+.venv\Scripts\activate.bat
+```
 
-~~~bash
+### 2. Install dependencies
+
+```powershell
+python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
+```
+
+### 3. Download data and train the model
+
+```powershell
 python -m scripts.download_data
 python -m scripts.train_model
-~~~
+```
 
-Start the website:
+The official data is downloaded into `data/raw/`. The trained model and evaluation metrics are saved in `artifacts/`.
 
-~~~bash
-streamlit run app.py
-~~~
+### 4. Launch the application
 
-If no trained model exists, the app downloads the official folds and trains on first use. The first start may take longer and requires an internet connection.
+```powershell
+python -m streamlit run app.py
+```
+
+Streamlit prints a local URL (normally http://localhost:8501). Open it in your browser.
+
+A pre-trained model and metrics are included in the prepared VS Code project ZIP. If you are using a source-only checkout from GitHub, run the download and training commands above before launching the app.
 
 ## Evaluation
 
-Training writes measured results to artifacts/metrics.json:
+The training pipeline writes `artifacts/metrics.json`, including:
 
-- Micro F1
-- Macro F1
-- Subset accuracy
-- F1 for each label
-- Character n-gram versus word n-gram comparison
+- Micro F1 and Macro F1.
+- Exact-match (subset) accuracy.
+- F1 for each error category.
+- Character-model versus word-baseline comparison.
+- Python, scikit-learn, pandas, and joblib versions used for the run.
 
-No performance figures are hard-coded here. Report results only after a successful training run. GitHub Actions runs the test suite, downloads and validates the dataset, trains and evaluates the model, and uploads the model and metrics as workflow artifacts. The workflow must complete successfully before its metrics should be reported.
+The most recent verified baseline run produced:
 
-## Limitations
+| Model | Micro F1 | Macro F1 | Exact-match accuracy |
+|---|---:|---:|---:|
+| Character TF-IDF | 0.507 | 0.420 | 0.197 |
+| Word TF-IDF baseline | 0.499 | 0.422 | 0.189 |
 
-- Every CMLGED example has at least one annotated error type. There is no clean-sentence class.
-- If the model predicts no labels, “No errors detected” describes the model output only; it does not prove the sentence is correct.
-- The model predicts error categories only. It does not identify the exact incorrect word, explain a correction, or rewrite the sentence.
-- The corpus uses Traditional Chinese learner text from a Taiwanese context; performance on other varieties and domains has not been established.
-- This is a research prototype, not a certified grammar assessment tool.
+These are cross-validation results on CMLGED, not a guarantee of real-world performance. The workflow re-runs training and uploads the model and metrics as a GitHub Actions artifact.
 
 ## Project structure
 
-~~~text
+```text
 SinoGrammar-AI/
-├── app.py
-├── requirements.txt
+├── .github/workflows/ci.yml
+├── .streamlit/config.toml
+├── .vscode/
+│   ├── extensions.json
+│   ├── launch.json
+│   └── settings.json
+├── artifacts/
+│   ├── metrics.json
+│   └── sinogrammar_model.joblib
+├── scripts/
+│   ├── download_data.py
+│   └── train_model.py
 ├── src/
 │   ├── __init__.py
 │   ├── data.py
 │   └── model.py
-├── scripts/
-│   ├── download_data.py
-│   └── train_model.py
-└── tests/
-    ├── test_data.py
-    └── test_model.py
-~~~
+├── tests/
+│   ├── test_data.py
+│   └── test_model.py
+├── app.py
+├── requirements.txt
+├── pyproject.toml
+├── START_HERE.txt
+└── README.md
+```
 
-## Citation
+## Quality checks
 
-Lin, T.-M., Chen, C.-Y., Lee, L.-H., & Tseng, Y.-H. (2022). Evaluating the Performance of Chinese Multi-Label Grammatical Error Detection Using Deep Neural Networks. Proceedings of the 30th International Conference on Computers in Education, 524–526.
+Run these commands before committing changes:
 
-## Code license
+```powershell
+python -m ruff check .
+python -m compileall -q app.py src scripts tests
+python -m pytest -q
+```
 
-The project source code is provided under the MIT License. This code license does not grant rights to redistribute the CMLGED dataset.
+GitHub Actions runs the same code-style, compilation, test, dataset-download, training, and artifact-upload stages for pull requests and pushes to `main`.
+
+## Limitations and responsible interpretation
+
+- The dataset has at least one annotated error category per example; it does not provide a clean-sentence class.
+- If no category is predicted, that does **not** mean the sentence is error-free.
+- The model cannot highlight the incorrect word, explain a precise correction, or rewrite a sentence.
+- The dataset is Traditional Chinese learner writing from Taiwan; results for other varieties and populations have not been established.
+- This is an educational research prototype, not a certified grammar checker or language proficiency assessment.
+
+## License
+
+Project source code: MIT License. The CMLGED dataset remains subject to its own terms.
