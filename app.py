@@ -2,8 +2,7 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
-
+import pandas as pd
 import streamlit as st
 
 from src.data import LABELS
@@ -55,11 +54,13 @@ def render_metrics(metrics: dict) -> None:
 
     st.markdown("**F1 score by error category**")
     class_scores = evaluation["per_class_f1"]
-    st.bar_chart(
-        {LABEL_INFO[label][0]: class_scores[label] for label in LABELS},
-        y_label="F1 score",
-        x_label="Error category",
+    chart_data = pd.DataFrame(
+        {
+            "Error category": [LABEL_INFO[label][0] for label in LABELS],
+            "F1 score": [class_scores[label] for label in LABELS],
+        }
     )
+    st.bar_chart(chart_data, x="Error category", y="F1 score")
     st.caption(
         f"Five-fold cross-validation on {evaluation['samples']:,} examples. "
         "Scores measure category prediction, not correction quality."
