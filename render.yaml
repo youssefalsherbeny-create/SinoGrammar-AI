@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: sinogrammar-ai
+    runtime: python
+    plan: free
+    branch: improve/chinese-text-normalization
+    buildCommand: >-
+      python -m pip install --upgrade pip &&
+      python -m pip install -r requirements.txt &&
+      python -m scripts.download_data &&
+      python -m scripts.train_model
+    startCommand: streamlit run app.py --server.address 0.0.0.0 --server.port $PORT
+    healthCheckPath: /_stcore/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.11

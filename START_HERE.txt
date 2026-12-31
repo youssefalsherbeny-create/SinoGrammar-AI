@@ -1,0 +1,42 @@
+SINOGRAMMAR AI — START HERE
+===========================
+
+1. Extract the ZIP file.
+2. Open the extracted "SinoGrammar-AI" folder in Visual Studio Code.
+3. Open Terminal > New Terminal.
+4. Create a virtual environment:
+
+   py -3.11 -m venv .venv
+
+5. Activate it in PowerShell:
+
+   .\.venv\Scripts\Activate.ps1
+
+   If activation is blocked, use Command Prompt:
+
+   .venv\Scripts\activate.bat
+
+6. Install the required packages:
+
+   python -m pip install --upgrade pip
+   python -m pip install -r requirements.txt
+
+7. Start the app:
+
+   python -m streamlit run app.py
+
+8. Open the local URL printed in the terminal (usually http://localhost:8501).
+
+The ZIP contains the trained model and measured evaluation metrics, so you do not
+need to download the dataset or train again just to launch the demo.
+
+To reproduce training from the official CMLGED dataset:
+
+   python -m scripts.download_data
+   python -m scripts.train_model
+
+Important:
+- This is a research prototype that predicts four error categories only.
+- It does not correct sentences or locate exact errors.
+- The model was trained on Traditional Chinese learner writing from Taiwan.
+- Do not interpret "no categories predicted" as proof that a sentence is correct.
