@@ -5,7 +5,7 @@ venv/
 .env
 .streamlit/secrets.toml
 data/
-artifacts/
+artifacts/*
 !artifacts/metrics.json
 .pytest_cache/
 .ruff_cache/
