@@ -29,7 +29,7 @@ def format_per_class_f1(scores: dict[str, float]) -> dict[str, str]:
 
 @st.cache_resource(show_spinner=False)
 def get_model():
-    """Load the locally generated trained model once per Streamlit process."""
+    """Load or fetch the verified pretrained model once per Streamlit process."""
     return load_trained_model()
 
 
