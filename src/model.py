@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import os
 import platform
@@ -174,7 +175,7 @@ def _download_pretrained_model() -> None:
             expected_checksum = response.read().decode("utf-8").split()[0]
 
         actual_checksum = hashlib.sha256(model_bytes).hexdigest()
-        if not __import__('hmac').compare_digest(actual_checksum, expected_checksum):
+        if not hmac.compare_digest(actual_checksum, expected_checksum):
             raise ValueError("The downloaded model checksum does not match.")
 
         with tempfile.NamedTemporaryFile(
