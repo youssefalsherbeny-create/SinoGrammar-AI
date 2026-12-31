@@ -65,7 +65,7 @@ python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 ```
 
-### 3. Download data and train the model
+### 3. Use the prebuilt model or reproduce training
 
 For a source checkout from GitHub, install the requirements and launch the app. If the trained model is not present locally, the app downloads the prebuilt model and checksum from the public GitHub Release `sinogrammar-model-v1` and verifies the checksum before loading it.
 
