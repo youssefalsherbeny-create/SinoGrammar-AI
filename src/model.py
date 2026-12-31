@@ -1,9 +1,13 @@
 """Leakage-safe training, evaluation, and persistence for SinoGrammar AI."""
 from __future__ import annotations
 
+import hashlib
 import json
+import os
 import platform
+import tempfile
 from pathlib import Path
+from urllib.request import Request, urlopen
 
 import joblib
 import numpy as np
@@ -20,6 +24,10 @@ from src.data import LABELS, load_all_folds
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 MODEL_PATH = PROJECT_ROOT / "artifacts" / "sinogrammar_model.joblib"
 METRICS_PATH = PROJECT_ROOT / "artifacts" / "metrics.json"
+MODEL_RELEASE_BASE_URL = (
+    "https://github.com/youssefalsherbeny-create/SinoGrammar-AI/"
+    "releases/download/sinogrammar-model-v1"
+)
 
 
 def normalize_chinese_text(text: str) -> str:
@@ -148,11 +156,51 @@ def train_final_model(data_dir: Path | None = None) -> dict:
     return results
 
 
-def load_trained_model():
-    """Load the persisted pipeline or raise an actionable setup error."""
-    if not MODEL_PATH.exists():
+def _download_pretrained_model() -> None:
+    """Download the CI-published model and verify its SHA-256 checksum."""
+    MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
+    model_url = f"{MODEL_RELEASE_BASE_URL}/sinogrammar_model.joblib"
+    checksum_url = f"{MODEL_RELEASE_BASE_URL}/sinogrammar_model.joblib.sha256"
+    request_headers = {"User-Agent": "SinoGrammar-AI/1.0"}
+    temporary_path: Path | None = None
+
+    try:
+        with urlopen(Request(model_url, headers=request_headers), timeout=90) as response:
+            model_bytes = response.read()
+        with urlopen(
+            Request(checksum_url, headers=request_headers),
+            timeout=30,
+        ) as response:
+            expected_checksum = response.read().decode("utf-8").split()[0]
+
+        actual_checksum = hashlib.sha256(model_bytes).hexdigest()
+        if not __import__('hmac').compare_digest(actual_checksum, expected_checksum):
+            raise ValueError("The downloaded model checksum does not match.")
+
+        with tempfile.NamedTemporaryFile(
+            mode="wb",
+            dir=MODEL_PATH.parent,
+            prefix=".sinogrammar-model.",
+            suffix=".tmp",
+            delete=False,
+        ) as temporary_file:
+            temporary_file.write(model_bytes)
+            temporary_path = Path(temporary_file.name)
+
+        os.replace(temporary_path, MODEL_PATH)
+    except Exception as exc:
         raise FileNotFoundError(
-            "Trained model not found. Run 'python -m scripts.download_data' "
-            "and 'python -m scripts.train_model' from the project directory."
-        )
+            "The pretrained model could not be downloaded. Confirm that the "
+            "GitHub Release 'sinogrammar-model-v1' contains the model and "
+            "SHA-256 checksum assets, or train locally with the documented commands."
+        ) from exc
+    finally:
+        if temporary_path is not None and temporary_path.exists():
+            temporary_path.unlink()
+
+
+def load_trained_model():
+    """Load the local model or fetch the checksum-verified public release asset."""
+    if not MODEL_PATH.exists():
+        _download_pretrained_model()
     return joblib.load(MODEL_PATH)
