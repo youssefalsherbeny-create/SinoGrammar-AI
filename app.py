@@ -6,7 +6,7 @@ import pandas as pd
 import streamlit as st
 
 from src.data import LABELS
-from src.model import METRICS_PATH, MODEL_PATH, load_trained_model
+from src.model import METRICS_PATH, load_trained_model
 
 st.set_page_config(
     page_title="SinoGrammar AI",
