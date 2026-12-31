@@ -16,6 +16,8 @@ INCLUDE_FILES = [
     "LICENSE",
     ".gitignore",
     "pyproject.toml",
+    "render.yaml",
+    "DEPLOYMENT.md",
 ]
 INCLUDE_DIRS = [
     ".github/workflows",
