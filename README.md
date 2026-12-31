@@ -41,7 +41,7 @@ The corpus reflects Traditional Chinese learner writing in a Taiwanese context. 
 
 ## Quick start — Windows / VS Code
 
-Use **Python 3.11 or newer**. Open this folder in Visual Studio Code, then open **Terminal → New Terminal**.
+Use **Python 3.11.18** to match the pinned model environment. Open this folder in Visual Studio Code, then open **Terminal → New Terminal**.
 
 ### 1. Create and activate a virtual environment
 
@@ -67,14 +67,16 @@ python -m pip install -r requirements.txt
 
 ### 3. Download data and train the model
 
-For a source checkout from GitHub, the trained model is generated locally and is not checked into the repository. Run both commands below before starting the app:
+For a source checkout from GitHub, install the requirements and launch the app. If the trained model is not present locally, the app downloads the prebuilt model and checksum from the public GitHub Release `sinogrammar-model-v1` and verifies the checksum before loading it.
+
+The official dataset is not redistributed. To reproduce the evaluation and regenerate the model from the five official CMLGED folds, run:
 
 ```powershell
 python -m scripts.download_data
 python -m scripts.train_model
 ```
 
-The official data is downloaded into `data/raw/`. The trained model is generated at `artifacts/sinogrammar_model.joblib`. The repository includes `artifacts/metrics.json` as a reference snapshot of the latest verified evaluation; the training command regenerates this file. The packaging command creates `artifacts/SinoGrammar-AI-VSCode.zip` with the source, setup files, model, and metrics.
+Training writes `artifacts/sinogrammar_model.joblib` and regenerates `artifacts/metrics.json`. CI checks that the regenerated metrics match the committed snapshot. The CI packaging command creates `artifacts/SinoGrammar-AI-VSCode.zip` with the source, setup files, trained model, and metrics.
 
 ### 4. Launch the application
 
@@ -110,11 +112,13 @@ The most recent verified baseline run produced:
 | Word selection | S | 0.617 |
 | Word order | W | 0.169 |
 
-These are cross-validation results on CMLGED, not a guarantee of real-world performance. The workflow re-runs training and uploads the model and metrics as a GitHub Actions artifact.
+**Word order (W) is the weakest category (F1 0.169).** The current character TF-IDF plus linear classifier captures local character patterns but does not explicitly model longer-range syntactic relationships, making word-order errors harder to distinguish. This is an observed limitation, not a reason to alter or hide the measured result.
+
+These are cross-validation results on CMLGED, not a guarantee of real-world performance. Main-branch CI retrains the model, checks that the regenerated metrics match this committed snapshot, and publishes the pretrained model as a GitHub Release asset for deployment.
 
 ## Deployment
 
-A Render Blueprint is provided in `render.yaml`. It installs the pinned dependencies, downloads CMLGED, trains the model during the build, and then starts Streamlit. See [DEPLOYMENT.md](DEPLOYMENT.md) for the deployment steps and limitations. A public demo URL will be added here only after a deployment has completed and been tested.
+A Render Blueprint is provided in `render.yaml`. It installs the pinned dependencies and starts Streamlit; the app fetches the checksum-verified pretrained model from the GitHub Release if it is not present locally. Training is not performed during the Render build. See [DEPLOYMENT.md](DEPLOYMENT.md) for the deployment steps and limitations. A public demo URL will be added here only after a deployment has completed and been tested.
 
 ## How this was built
 
@@ -149,11 +153,11 @@ SinoGrammar-AI/
 └── README.md
 ```
 
-The trained `sinogrammar_model.joblib` is generated locally or during deployment and is intentionally not committed to Git.
+The trained model is published as a checksum-verified GitHub Release asset rather than committed as a large binary file. CI-generated VS Code ZIP packages include the model.
 
 ## Quality checks
 
-Run these commands before committing changes:
+Run these commands before committing changes (using Python 3.11.18 and the pinned requirements):
 
 ```powershell
 python -m ruff check .
