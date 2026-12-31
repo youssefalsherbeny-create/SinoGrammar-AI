@@ -6,6 +6,7 @@ venv/
 .streamlit/secrets.toml
 data/
 artifacts/
+!artifacts/metrics.json
 .pytest_cache/
 .ruff_cache/
 .coverage
