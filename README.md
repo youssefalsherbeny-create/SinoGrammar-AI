@@ -38,7 +38,7 @@ This project uses the Chinese Multi-Label Grammatical Error Detection (CMLGED) c
 
 The corpus is based on Taiwanese learner writing and uses Traditional Chinese. Results should not be assumed to generalize to Simplified Chinese, native writing, or every learner population.
 
-The raw dataset files are downloaded when needed and are excluded from this repository. This project does not redistribute the dataset. Consult the original repository and paper for dataset terms and citation requirements.
+The raw dataset files are downloaded when needed and are excluded from this repository. The downloader validates required columns, non-empty sentences, binary labels, and the presence of at least one annotated label per row. This project does not redistribute the dataset. Consult the original repository and paper for dataset terms and citation requirements.
 
 ## Run locally
 
@@ -59,8 +59,8 @@ Install, download, and train:
 
 ~~~bash
 python -m pip install -r requirements.txt
-python scripts/download_data.py
-python scripts/train_model.py
+python -m scripts.download_data
+python -m scripts.train_model
 ~~~
 
 Start the website:
@@ -69,7 +69,7 @@ Start the website:
 streamlit run app.py
 ~~~
 
-If no trained model exists, the app attempts to download the official folds and train on first use. The first start may take longer.
+If no trained model exists, the app downloads the official folds and trains on first use. The first start may take longer and requires an internet connection.
 
 ## Evaluation
 
@@ -81,7 +81,7 @@ Training writes measured results to artifacts/metrics.json:
 - F1 for each label
 - Character n-gram versus word n-gram comparison
 
-No performance figures are hard-coded here. Report results only after a successful training run. GitHub Actions runs tests, downloads the dataset, trains the model, and uploads the model and metrics as workflow artifacts.
+No performance figures are hard-coded here. Report results only after a successful training run. GitHub Actions runs the test suite, downloads and validates the dataset, trains and evaluates the model, and uploads the model and metrics as workflow artifacts. The workflow must complete successfully before its metrics should be reported.
 
 ## Limitations
 
