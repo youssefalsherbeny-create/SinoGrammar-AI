@@ -44,12 +44,16 @@ jobs:
       - name: Train and evaluate
         run: python -m scripts.train_model
 
-      - name: Upload trained model and metrics
+      - name: Package VS Code-ready project
+        run: python -m scripts.package_project
+
+      - name: Upload trained model, metrics, and VS Code ZIP
         uses: actions/upload-artifact@v4
         with:
           name: sinogrammar-model-and-metrics
           path: |
             artifacts/sinogrammar_model.joblib
             artifacts/metrics.json
+            artifacts/SinoGrammar-AI-VSCode.zip
           if-no-files-found: error
           retention-days: 90
