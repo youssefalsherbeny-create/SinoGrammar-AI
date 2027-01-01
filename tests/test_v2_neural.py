@@ -6,6 +6,7 @@ from src.v2_neural import (
     _best_precision_thresholds,
     _grouped_validation_split,
     build_neural_pipeline,
+    load_v2_artifact,
     predict_v2,
 )
 
@@ -82,3 +83,21 @@ def test_predict_v2_rejects_empty_input():
     }
     with pytest.raises(ValueError, match="non-empty"):
         predict_v2(artifact, [""])
+
+
+
+def test_model_loader_requires_checksum_before_deserialization(tmp_path):
+    model_path = tmp_path / "model.joblib"
+    model_path.write_bytes(b"not-a-model")
+    with pytest.raises(ValueError, match="checksum file is missing"):
+        load_v2_artifact(model_path)
+
+
+def test_model_loader_rejects_checksum_mismatch_before_deserialization(tmp_path):
+    model_path = tmp_path / "model.joblib"
+    model_path.write_bytes(b"not-a-model")
+    model_path.with_suffix(".joblib.sha256").write_text(
+        "0" * 64 + "  model.joblib\n", encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="checksum does not match"):
+        load_v2_artifact(model_path)
