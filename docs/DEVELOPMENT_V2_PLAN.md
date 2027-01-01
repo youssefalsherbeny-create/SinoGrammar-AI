@@ -99,3 +99,28 @@ A model that generates language is not automatically reliable or explainable. Av
 - No dataset has been copied into this repository.
 - No v2 model has been trained or selected for deployment.
 - No production files, `main`, or the existing Streamlit app have been changed.
+
+
+## Implementation update — compact neural classifier (2027-01-01)
+
+A first v2 implementation is now committed on the isolated development branch:
+
+- Character n-gram TF-IDF front-end capped at 20,000 features.
+- One-hidden-layer, 64-unit ReLU MLP trained with Adam, using the existing scikit-learn dependency (no PyTorch or large-model download).
+- Four-output multi-label prediction for M/R/S/W.
+- Per-label thresholds tuned on an internal validation split; the official held-out fold is not used to tune those thresholds.
+- Five-fold held-out evaluation, per-fold reporting, compressed model artifact, and measured artifact size/training time.
+- Separate preview entrypoint (app_v2.py) and separate development workflow.
+- Tests and lint/compile checks passed in the first GitHub Actions run; full model training/evaluation is running.
+
+This first increment intentionally does not claim correction or exact span localization. CMLGED does not contain the corrected targets or span annotations needed to train those tasks responsibly. A follow-on correction/localization model requires a separate dataset permission review, schema adapter, and held-out evaluation. No extra runtime dependency or large pretrained model has been added.
+
+The model is a real learned neural network, not a lookup table. It is not a generative LLM and should be described accurately as a compact neural multi-label classifier. Do not claim that it generates corrections or performs human-like reasoning.
+
+## Next acceptance gate
+
+- Confirm the full workflow succeeds.
+- Inspect actual five-fold metrics against the v1 baseline.
+- Inspect actual artifact size and elapsed training time.
+- Keep v2 only if it is reproducible, resource-light, and provides a defensible improvement or a clearly useful complementary result.
+- Do not merge or switch the production app without explicit owner approval.
