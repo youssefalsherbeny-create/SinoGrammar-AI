@@ -91,7 +91,7 @@ Streamlit prints a local URL (normally http://localhost:8501). Open it in your b
 The `development` branch contains a separate compact neural-classifier experiment. It does not replace v1 or change the production Streamlit app.
 
 - Architecture: character TF-IDF features (up to 20,000) feeding a trained one-hidden-layer ReLU MLP (64 units) for four-label prediction.
-- Training: scikit-learn MLPClassifier with Adam; all four decision thresholds are tuned jointly on an internal validation split using macro F0.5, exact-set accuracy and predicted-label-count calibration. Identical normalized sentences are grouped so duplicates cannot cross the calibration split; the held-out evaluation fold is never used to tune thresholds.
+- Training: scikit-learn MLPClassifier with Adam; per-label F0.5 thresholds are selected on an internal validation split, then adjusted by one shared offset to balance macro F0.5, exact-set accuracy and predicted-label-count calibration. Identical normalized sentences are grouped so duplicates cannot cross the calibration split; the held-out evaluation fold is never used to tune thresholds.
 - Evaluation: five-fold held-out evaluation with aggregate and per-fold metrics.
 - Resource target: no PyTorch or large language model dependency; compressed model artifact is measured after training. Actual artifact size and training time are written to `artifacts/v2/metrics.json`.
 - Reproduce training after the official CMLGED files are available: `python -m scripts.train_v2_neural`.
