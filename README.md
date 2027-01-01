@@ -91,13 +91,14 @@ Streamlit prints a local URL (normally http://localhost:8501). Open it in your b
 The `development` branch contains a separate compact neural-classifier experiment. It does not replace v1 or change the production Streamlit app.
 
 - Architecture: character TF-IDF features (up to 20,000) feeding a trained one-hidden-layer ReLU MLP (64 units) for four-label prediction.
-- Training: scikit-learn MLPClassifier with Adam; per-label thresholds are tuned for precision-oriented F0.5 on an internal validation split. Identical normalized sentences are grouped so duplicates cannot cross the calibration split; the held-out evaluation fold is never used to tune thresholds.
+- Training: scikit-learn MLPClassifier with Adam; all four decision thresholds are tuned jointly on an internal validation split using macro F0.5, exact-set accuracy and predicted-label-count calibration. Identical normalized sentences are grouped so duplicates cannot cross the calibration split; the held-out evaluation fold is never used to tune thresholds.
 - Evaluation: five-fold held-out evaluation with aggregate and per-fold metrics.
 - Resource target: no PyTorch or large language model dependency; compressed model artifact is measured after training. Actual artifact size and training time are written to `artifacts/v2/metrics.json`.
 - Reproduce training after the official CMLGED files are available: `python -m scripts.train_v2_neural`.
 - Build a downloadable project ZIP after training: `python -m scripts.package_v2_preview`.
 - Preview locally when `artifacts/v2/` contains the trained model and metrics: `streamlit run app_v2.py`.
 - The development workflow uploads a complete project ZIP and the standalone model/report as 30-day GitHub Actions artifacts. Download them from the successful v2 workflow run.
+- Model details and limitations: [v2 Model Card](docs/V2_MODEL_CARD.md).
 
 This is a genuine trained neural classifier, not a lookup table, but it is still a sentence-level classifier. It does **not** yet generate corrections or claim exact error-span localization. CMLGED contains category labels, not corrected sentence pairs or character-span annotations. Those features require an additional appropriately licensed, schema-compatible corpus and separate evaluation. The v2 workflow runs only on the `development` branch. It packages source, tests, documentation, pinned runtime requirements, the model and evaluation report into a downloadable ZIP, and uploads that ZIP as a temporary GitHub Actions artifact. Raw training data, caches, the v1 model binary and virtual environments are excluded. The artifact expires after 30 days; it is not a permanent GitHub Release and does not deploy the live app.
 
@@ -154,16 +155,22 @@ SinoGrammar-AI/
 ├── scripts/
 │   ├── download_data.py
 │   ├── train_model.py
-│   └── train_v2_neural.py
+│   ├── train_v2_neural.py
+│   ├── package_v2_preview.py
 │   └── package_project.py
 ├── src/
 │   ├── __init__.py
 │   ├── data.py
-│   └── model.py
+│   ├── model.py
+│   ├── v2_data.py
+│   └── v2_neural.py
 ├── tests/
 │   ├── test_app.py
 │   ├── test_data.py
-│   └── test_model.py
+│   ├── test_model.py
+│   ├── test_app_v2.py
+│   ├── test_v2_data.py
+│   └── test_v2_neural.py
 ├── app.py
 ├── app_v2.py                    # isolated neural preview
 ├── render.yaml
