@@ -5,6 +5,7 @@ import json
 
 import streamlit as st
 
+from src.model import METRICS_PATH
 from src.v2_neural import V2_METRICS_PATH, load_v2_artifact, predict_v2
 
 LABEL_INFO = {
@@ -151,6 +152,16 @@ def get_v2_artifact():
     return load_v2_artifact()
 
 
+@st.cache_data(show_spinner=False)
+def get_baseline_metrics():
+    if not METRICS_PATH.is_file():
+        return None
+    try:
+        return json.loads(METRICS_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError, json.JSONDecodeError):
+        return None
+
+
 def main() -> None:
     st.set_page_config(
         page_title="SinoGrammar AI · Neural Preview",
@@ -286,13 +297,47 @@ def main() -> None:
             if peak_rss is not None:
                 st.caption(f"Peak training-process memory on CI runner: {peak_rss:.1f} MB")
             with st.expander("Per-category evaluation"):
+                baseline_metrics = get_baseline_metrics()
+                baseline = (
+                    baseline_metrics["cross_validation"]["character_ngrams"]
+                    if baseline_metrics is not None else None
+                )
+                rows = []
+                for label in LABEL_INFO:
+                    row = {
+                        "Category": LABEL_INFO[label][0],
+                        "Neural MLP F1": round(evaluation["per_class_f1"][label], 3),
+                    }
+                    if baseline is not None:
+                        row["Linear SVM F1"] = round(baseline["per_class_f1"][label], 3)
+                    rows.append(row)
+                st.dataframe(rows, hide_index=True, use_container_width=True)
+            baseline_metrics = get_baseline_metrics()
+            if baseline_metrics is not None:
+                baseline = baseline_metrics["cross_validation"]["character_ngrams"]
+                st.markdown("### Comparison with the v1 baseline")
                 st.dataframe(
                     [
-                        {"Category": LABEL_INFO[label][0], "F1": round(score, 3)}
-                        for label, score in evaluation["per_class_f1"].items()
+                        {
+                            "Model": "Linear SVM",
+                            "Micro F1": round(baseline["micro_f1"], 3),
+                            "Macro F1": round(baseline["macro_f1"], 3),
+                            "Exact-match": round(baseline["subset_accuracy"], 3),
+                        },
+                        {
+                            "Model": "Neural MLP",
+                            "Micro F1": round(evaluation["micro_f1"], 3),
+                            "Macro F1": round(evaluation["macro_f1"], 3),
+                            "Exact-match": round(evaluation["subset_accuracy"], 3),
+                        },
                     ],
                     hide_index=True,
                     use_container_width=True,
+                )
+                st.caption(
+                    "The models trade off metrics. The neural model has higher "
+                    "micro F1 in this run; the SVM baseline has higher macro F1 "
+                    "and exact-match accuracy. Neither model dominates every metric."
                 )
         except (OSError, ValueError, KeyError, json.JSONDecodeError):
             st.warning("The evaluation report could not be read.")
