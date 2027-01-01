@@ -1,6 +1,8 @@
 """Lightweight neural multi-label classifier for SinoGrammar AI v2."""
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
 import sys
 import time
@@ -231,6 +233,11 @@ def train_neural_model(
         "version": "2.0.2",
     }
     joblib.dump(artifact, V2_MODEL_PATH, compress=3)
+    model_checksum = hashlib.sha256(V2_MODEL_PATH.read_bytes()).hexdigest()
+    checksum_path = V2_MODEL_PATH.with_suffix(V2_MODEL_PATH.suffix + ".sha256")
+    checksum_path.write_text(
+        f"{model_checksum}  {V2_MODEL_PATH.name}\\n", encoding="utf-8",
+    )
     elapsed = time.perf_counter() - started
     size = V2_MODEL_PATH.stat().st_size
     metrics = {
@@ -246,6 +253,7 @@ def train_neural_model(
             "process_peak_rss_megabytes": _peak_rss_megabytes(),
         },
         "cross_validation": cross_validation,
+        "model_sha256": model_checksum,
         "threshold_objective": "Per-label F0.5 (precision-oriented); duplicate normalized sentences are grouped during calibration.",
         "validation_tuned_thresholds": dict(zip(LABELS, thresholds, strict=True)),
         "limitations": [
@@ -270,6 +278,13 @@ def load_v2_artifact(path: Path = V2_MODEL_PATH) -> dict[str, Any]:
             "The v2 neural model is not built yet. Run "
             "python -m scripts.train_v2_neural first."
         )
+    checksum_path = path.with_suffix(path.suffix + ".sha256")
+    if not checksum_path.is_file():
+        raise ValueError("The v2 model SHA-256 checksum file is missing.")
+    expected_checksum = checksum_path.read_text(encoding="utf-8").split()[0]
+    actual_checksum = hashlib.sha256(path.read_bytes()).hexdigest()
+    if not hmac.compare_digest(actual_checksum, expected_checksum):
+        raise ValueError("The v2 model SHA-256 checksum does not match.")
     artifact = joblib.load(path)
     required = {"model", "labels", "thresholds", "architecture", "version"}
     if not isinstance(artifact, dict) or not required.issubset(artifact):
