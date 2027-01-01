@@ -44,7 +44,7 @@ No PyTorch, GPU, external model API, or large pretrained language model is requi
 - Each fold is held out once for evaluation.
 - For each held-out fold, thresholds are selected using an internal split of the remaining training folds.
 - Normalized duplicate sentences are grouped during threshold calibration to prevent identical text appearing in both calibration partitions.
-- Per-label thresholds optimize F0.5, which places greater weight on precision than recall to reduce false-positive category predictions.
+- All four label thresholds are tuned jointly on validation data using a composite objective that balances macro F0.5, exact label-set accuracy and predicted-label-count calibration. This specifically addresses the first run's excessive multi-label predictions.
 - Final deployment thresholds are calibrated on a grouped internal split of all available training examples.
 
 This protocol does not establish generalization to other datasets, writing systems, learner populations, or Simplified Chinese.
@@ -61,7 +61,7 @@ This protocol does not establish generalization to other datasets, writing syste
 
 ## Resource profile
 
-The workflow records actual model size, training duration and peak training-process memory in `artifacts/v2/metrics.json`. The initial successful training run produced an approximately 13.82 MB inference artifact and used approximately 389 MB peak memory on the GitHub-hosted CI runner. These are training-run measurements; inference memory on Streamlit must be measured separately.
+The workflow records actual model size, training duration and peak training-process memory in `artifacts/v2/metrics.json`. Every successful workflow records the exact model artifact size, total training/evaluation time and peak training-process memory in the evaluation JSON. These are CI training measurements; inference memory on Streamlit must be measured separately. The complete package includes the model's SHA-256 checksum and the loader verifies it before deserialization.
 
 ## Files and reproducibility
 
