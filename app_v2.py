@@ -177,6 +177,10 @@ def main() -> None:
         "Current scope: sentence-level error classification. "
         "This preview does not yet highlight exact error spans or generate corrections."
     )
+    st.caption(
+        "Training data: Traditional Chinese learner writing from Taiwan. "
+        "Performance on Simplified Chinese and other learner populations has not been established."
+    )
 
     with st.sidebar:
         st.markdown("### About this model")
