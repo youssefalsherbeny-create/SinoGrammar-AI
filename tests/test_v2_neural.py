@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from src.data import LABELS
-from src.v2_neural import _best_f1_thresholds, build_neural_pipeline, predict_v2
+from src.v2_neural import _best_thresholds, _threshold_objective, build_neural_pipeline, predict_v2
 
 
 def test_neural_pipeline_fits_and_predicts_four_labels():
@@ -33,10 +33,18 @@ def test_threshold_calibration_returns_four_bounded_values():
         [0.9, 0.1, 0.2, 0.1], [0.8, 0.7, 0.1, 0.2],
         [0.2, 0.8, 0.9, 0.1], [0.1, 0.2, 0.8, 0.9],
     ])
-    thresholds = _best_f1_thresholds(truth, probabilities)
+    thresholds = _best_thresholds(truth, probabilities)
     assert len(thresholds) == len(LABELS)
-    assert all(0.15 <= threshold <= 0.75 for threshold in thresholds)
+    assert all(0.20 <= threshold <= 0.80 for threshold in thresholds)
 
+
+
+def test_threshold_objective_discourages_excess_positive_labels():
+    truth = np.array([[1, 0], [0, 1], [1, 1], [0, 0]], dtype=np.int8)
+    probabilities = np.array([[0.8, 0.2], [0.2, 0.8], [0.8, 0.8], [0.2, 0.2]])
+    accurate = _threshold_objective(truth, probabilities, np.array([0.5, 0.5]))
+    overpredicting = _threshold_objective(truth, probabilities, np.array([0.1, 0.1]))
+    assert accurate > overpredicting
 
 def test_predict_v2_returns_categories_and_raw_scores():
     class StubModel:

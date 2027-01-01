@@ -268,6 +268,9 @@ def main() -> None:
             first.metric("Micro F1", f"{evaluation['micro_f1']:.3f}")
             second.metric("Macro F1", f"{evaluation['macro_f1']:.3f}")
             third.metric("Subset accuracy", f"{evaluation['subset_accuracy']:.3f}")
+            fourth, fifth = st.columns(2)
+            fourth.metric("Hamming loss", f"{evaluation['hamming_loss']:.3f}")
+            fifth.metric("Sample F1", f"{evaluation['samples_f1']:.3f}")
             st.caption(
                 f"{evaluation['samples']:,} held-out examples · "
                 f"Model artifact: "
@@ -275,6 +278,9 @@ def main() -> None:
                 f"Training and evaluation: "
                 f"{metrics['training']['elapsed_seconds_including_cross_validation']:.1f}s"
             )
+            peak_rss = metrics["training"].get("process_peak_rss_megabytes")
+            if peak_rss is not None:
+                st.caption(f"Peak training-process memory on CI runner: {peak_rss:.1f} MB")
             with st.expander("Per-category evaluation"):
                 st.dataframe(
                     [

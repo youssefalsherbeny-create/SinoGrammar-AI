@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import sys
 import time
 from pathlib import Path
 from typing import Any
@@ -10,7 +11,7 @@ import joblib
 import numpy as np
 import pandas as pd
 from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.metrics import accuracy_score, f1_score
+from sklearn.metrics import accuracy_score, f1_score, hamming_loss, precision_recall_fscore_support
 from sklearn.model_selection import train_test_split
 from sklearn.neural_network import MLPClassifier
 from sklearn.pipeline import Pipeline
@@ -49,21 +50,38 @@ def build_neural_pipeline(
     return Pipeline([("tfidf", vectorizer), ("neural", network)])
 
 
-def _best_f1_thresholds(y_true: np.ndarray, probabilities: np.ndarray) -> list[float]:
-    """Tune a separate decision threshold for each label on validation data."""
-    thresholds: list[float] = []
-    for index in range(len(LABELS)):
-        best_threshold, best_score = 0.5, -1.0
-        for threshold in np.arange(0.15, 0.751, 0.025):
-            predicted = (probabilities[:, index] >= threshold).astype(int)
-            score = f1_score(y_true[:, index], predicted, zero_division=0)
-            if score > best_score + 1e-12 or (
-                abs(score - best_score) <= 1e-12
-                and abs(float(threshold) - 0.5) < abs(best_threshold - 0.5)
-            ):
-                best_score, best_threshold = float(score), float(threshold)
-        thresholds.append(best_threshold)
-    return thresholds
+def _threshold_objective(
+    y_true: np.ndarray, probabilities: np.ndarray, thresholds: np.ndarray,
+) -> float:
+    """Balance micro-F1, macro-F1, and exact-set accuracy during calibration."""
+    predicted = (probabilities >= thresholds).astype(np.int8)
+    return (
+        0.35 * f1_score(y_true, predicted, average="micro", zero_division=0)
+        + 0.35 * f1_score(y_true, predicted, average="macro", zero_division=0)
+        + 0.30 * accuracy_score(y_true, predicted)
+    )
+
+
+def _best_thresholds(y_true: np.ndarray, probabilities: np.ndarray) -> list[float]:
+    """Tune per-label thresholds while accounting for exact multi-label accuracy."""
+    candidates = np.arange(0.20, 0.801, 0.025)
+    thresholds = np.full(len(LABELS), 0.5, dtype=float)
+    for _ in range(3):
+        for index in range(len(LABELS)):
+            best_threshold = float(thresholds[index])
+            best_score = _threshold_objective(y_true, probabilities, thresholds)
+            for candidate in candidates:
+                trial = thresholds.copy()
+                trial[index] = candidate
+                score = _threshold_objective(y_true, probabilities, trial)
+                if score > best_score + 1e-12 or (
+                    abs(score - best_score) <= 1e-12
+                    and abs(float(candidate) - 0.5) < abs(best_threshold - 0.5)
+                ):
+                    best_score = float(score)
+                    best_threshold = float(candidate)
+            thresholds[index] = best_threshold
+    return thresholds.tolist()
 
 
 def _split_for_thresholds(
@@ -78,20 +96,43 @@ def _split_for_thresholds(
         max_iter=max_iter, random_state=random_state,
     )
     calibration_model.fit(x_train, y_train)
-    return _best_f1_thresholds(y_valid, np.asarray(calibration_model.predict_proba(x_valid)))
+    return _best_thresholds(y_valid, np.asarray(calibration_model.predict_proba(x_valid)))
 
 
 def _metrics(y_true: np.ndarray, y_pred: np.ndarray) -> dict[str, Any]:
+    precision, recall, class_f1, _ = precision_recall_fscore_support(
+        y_true, y_pred, average=None, zero_division=0,
+    )
     return {
         "micro_f1": float(f1_score(y_true, y_pred, average="micro", zero_division=0)),
         "macro_f1": float(f1_score(y_true, y_pred, average="macro", zero_division=0)),
+        "samples_f1": float(f1_score(y_true, y_pred, average="samples", zero_division=0)),
         "subset_accuracy": float(accuracy_score(y_true, y_pred)),
+        "hamming_loss": float(hamming_loss(y_true, y_pred)),
+        "average_predicted_labels": float(np.mean(np.sum(y_pred, axis=1))),
+        "average_true_labels": float(np.mean(np.sum(y_true, axis=1))),
+        "per_class_precision": {
+            label: float(precision[i]) for i, label in enumerate(LABELS)
+        },
+        "per_class_recall": {
+            label: float(recall[i]) for i, label in enumerate(LABELS)
+        },
         "per_class_f1": {
-            label: float(f1_score(y_true[:, i], y_pred[:, i], zero_division=0))
-            for i, label in enumerate(LABELS)
+            label: float(class_f1[i]) for i, label in enumerate(LABELS)
         },
         "samples": int(len(y_true)),
     }
+
+
+def _peak_rss_megabytes() -> float | None:
+    """Return process peak resident memory where the platform exposes it."""
+    try:
+        import resource
+        peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    except (ImportError, AttributeError):
+        return None
+    divisor = 1024 * 1024 if sys.platform == "darwin" else 1024
+    return round(float(peak) / divisor, 2)
 
 
 def evaluate_neural_five_fold(
@@ -152,13 +193,13 @@ def train_neural_model(
             "64-unit ReLU MLP + multi-label sigmoid outputs"
         ),
         "task": "CMLGED four-label sentence-level classification",
-        "version": "2.0.0",
+        "version": "2.0.1",
     }
     joblib.dump(artifact, V2_MODEL_PATH, compress=3)
     elapsed = time.perf_counter() - started
     size = V2_MODEL_PATH.stat().st_size
     metrics = {
-        "project": "SinoGrammar AI", "version": "2.0.0-neural-classifier",
+        "project": "SinoGrammar AI", "version": "2.0.1-neural-classifier",
         "dataset": "CMLGED", "dataset_rows": int(len(dataset)),
         "labels": list(LABELS), "model": artifact["architecture"],
         "training": {
@@ -167,6 +208,7 @@ def train_neural_model(
             "elapsed_seconds_including_cross_validation": round(elapsed, 2),
             "artifact_bytes": int(size),
             "artifact_megabytes": round(size / (1024 * 1024), 2),
+            "process_peak_rss_megabytes": _peak_rss_megabytes(),
         },
         "cross_validation": cross_validation,
         "calibrated_thresholds": dict(zip(LABELS, thresholds, strict=True)),
