@@ -1,3 +1,6 @@
+import hashlib
+
+import joblib
 import numpy as np
 import pytest
 
@@ -101,3 +104,22 @@ def test_model_loader_rejects_checksum_mismatch_before_deserialization(tmp_path)
     )
     with pytest.raises(ValueError, match="checksum does not match"):
         load_v2_artifact(model_path)
+
+
+
+def test_model_loader_accepts_a_valid_checksum(tmp_path):
+    model_path = tmp_path / "model.joblib"
+    artifact = {
+        "model": object(),
+        "labels": list(LABELS),
+        "thresholds": [0.5] * len(LABELS),
+        "architecture": "test model",
+        "version": "test",
+    }
+    joblib.dump(artifact, model_path)
+    checksum = hashlib.sha256(model_path.read_bytes()).hexdigest()
+    model_path.with_suffix(".joblib.sha256").write_text(
+        f"{checksum}  {model_path.name}\n", encoding="utf-8",
+    )
+    loaded = load_v2_artifact(model_path)
+    assert loaded["labels"] == LABELS
