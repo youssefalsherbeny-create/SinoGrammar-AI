@@ -1,0 +1,47 @@
+name: v2-development-checks
+
+on:
+  push:
+    branches: [development]
+  pull_request:
+    branches: [development]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out development branch
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11.18"
+          cache: pip
+      - name: Install development dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-dev.txt
+      - name: Lint and compile
+        run: |
+          python -m ruff check .
+          python -m compileall -q app.py app_v2.py src scripts tests
+      - name: Run unit tests
+        run: python -m pytest -q
+      - name: Download official CMLGED folds
+        run: python -m scripts.download_data
+      - name: Train and evaluate compact neural v2
+        run: python -m scripts.train_v2_neural
+      - name: Upload v2 model and evaluation report
+        uses: actions/upload-artifact@v4
+        with:
+          name: sinogrammar-v2-neural-model
+          path: |
+            artifacts/v2/sinogrammar_neural_v2.joblib
+            artifacts/v2/metrics.json
+          if-no-files-found: error
+          retention-days: 30
