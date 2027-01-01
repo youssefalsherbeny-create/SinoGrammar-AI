@@ -3,7 +3,7 @@ import pytest
 
 from src.data import LABELS
 from src.v2_neural import (
-    _best_precision_thresholds,
+    _joint_thresholds,
     _grouped_validation_split,
     build_neural_pipeline,
     load_v2_artifact,
@@ -31,7 +31,7 @@ def test_neural_pipeline_fits_and_predicts_four_labels():
     assert ((scores >= 0) & (scores <= 1)).all()
 
 
-def test_precision_oriented_threshold_calibration_returns_bounded_values():
+def test_joint_threshold_calibration_returns_bounded_values():
     truth = np.array([
         [1, 0, 0, 0], [1, 1, 0, 0], [0, 1, 1, 0], [0, 0, 1, 1],
         [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1],
@@ -42,7 +42,7 @@ def test_precision_oriented_threshold_calibration_returns_bounded_values():
         [0.7, 0.2, 0.3, 0.1], [0.2, 0.6, 0.2, 0.2],
         [0.2, 0.2, 0.7, 0.2], [0.1, 0.2, 0.2, 0.7],
     ])
-    thresholds = _best_precision_thresholds(truth, probabilities)
+    thresholds = _joint_thresholds(truth, probabilities)
     assert len(thresholds) == len(LABELS)
     assert all(0.10 <= threshold <= 0.95 for threshold in thresholds)
 
