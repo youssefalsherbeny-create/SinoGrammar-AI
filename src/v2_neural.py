@@ -11,8 +11,8 @@ import joblib
 import numpy as np
 import pandas as pd
 from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.metrics import accuracy_score, f1_score, hamming_loss, precision_recall_fscore_support
-from sklearn.model_selection import train_test_split
+from sklearn.metrics import accuracy_score, f1_score, fbeta_score, hamming_loss, precision_recall_fscore_support
+from sklearn.model_selection import GroupShuffleSplit
 from sklearn.neural_network import MLPClassifier
 from sklearn.pipeline import Pipeline
 
@@ -50,14 +50,26 @@ def build_neural_pipeline(
     return Pipeline([("tfidf", vectorizer), ("neural", network)])
 
 
-def _best_f1_thresholds(y_true: np.ndarray, probabilities: np.ndarray) -> list[float]:
-    """Tune each label's threshold to maximize its validation F1 score."""
+def _best_precision_thresholds(
+    y_true: np.ndarray, probabilities: np.ndarray,
+) -> list[float]:
+    """Tune label thresholds with F0.5 to penalize false-positive-heavy outputs.
+
+    The previous F1-only calibration selected very low thresholds for rare
+    labels and predicted nearly every category on most sentences. F0.5 gives
+    precision twice the weight of recall in the beta-squared formulation.
+    """
+    if y_true.ndim != 2 or probabilities.shape != y_true.shape:
+        raise ValueError("Truth and probability arrays must have the same 2D shape.")
     thresholds: list[float] = []
-    for index in range(len(LABELS)):
+    candidates = np.arange(0.10, 0.951, 0.025)
+    for index in range(y_true.shape[1]):
         best_threshold, best_score = 0.5, -1.0
-        for threshold in np.arange(0.15, 0.751, 0.025):
-            predicted = (probabilities[:, index] >= threshold).astype(int)
-            score = f1_score(y_true[:, index], predicted, zero_division=0)
+        for threshold in candidates:
+            predicted = (probabilities[:, index] >= threshold).astype(np.int8)
+            score = fbeta_score(
+                y_true[:, index], predicted, beta=0.5, zero_division=0,
+            )
             if score > best_score + 1e-12 or (
                 abs(score - best_score) <= 1e-12
                 and abs(float(threshold) - 0.5) < abs(best_threshold - 0.5)
@@ -67,28 +79,64 @@ def _best_f1_thresholds(y_true: np.ndarray, probabilities: np.ndarray) -> list[f
     return thresholds
 
 
+def _grouped_validation_split(
+    sentences: list[str], labels: np.ndarray, *, random_state: int,
+) -> tuple[list[str], list[str], np.ndarray, np.ndarray]:
+    """Split by normalized sentence so duplicate text cannot cross calibration sets."""
+    if len(sentences) != len(labels) or len(sentences) < 4:
+        raise ValueError("Calibration requires matching sentence/label rows.")
+    groups = np.asarray([normalize_v2_text(sentence) for sentence in sentences])
+    splitter = GroupShuffleSplit(
+        n_splits=1, test_size=0.15, random_state=random_state,
+    )
+    train_indices, valid_indices = next(
+        splitter.split(np.zeros(len(sentences)), labels, groups=groups)
+    )
+    train_groups = set(groups[train_indices])
+    valid_groups = set(groups[valid_indices])
+    if train_groups.intersection(valid_groups):
+        raise RuntimeError("Duplicate sentence leakage detected in calibration split.")
+    return (
+        [sentences[i] for i in train_indices],
+        [sentences[i] for i in valid_indices],
+        labels[train_indices],
+        labels[valid_indices],
+    )
+
+
 def _split_for_thresholds(
     sentences: list[str], labels: np.ndarray, *,
     random_state: int = 42, max_iter: int = 80,
 ) -> list[float]:
-    """Calibrate thresholds on an internal split, never on the held-out fold."""
-    x_train, x_valid, y_train, y_valid = train_test_split(
-        sentences, labels, test_size=0.15, random_state=random_state, shuffle=True,
+    """Calibrate precision-oriented thresholds without duplicate sentence leakage."""
+    x_train, x_valid, y_train, y_valid = _grouped_validation_split(
+        sentences, labels, random_state=random_state,
     )
     calibration_model = build_neural_pipeline(
         max_iter=max_iter, random_state=random_state,
     )
     calibration_model.fit(x_train, y_train)
-    return _best_f1_thresholds(y_valid, np.asarray(calibration_model.predict_proba(x_valid)))
-
+    probabilities = np.asarray(calibration_model.predict_proba(x_valid))
+    return _best_precision_thresholds(y_valid, probabilities)
 
 def _metrics(y_true: np.ndarray, y_pred: np.ndarray) -> dict[str, Any]:
     precision, recall, class_f1, _ = precision_recall_fscore_support(
         y_true, y_pred, average=None, zero_division=0,
     )
+    micro_precision, micro_recall, _, _ = precision_recall_fscore_support(
+        y_true, y_pred, average="micro", zero_division=0,
+    )
+    macro_precision, macro_recall, _, _ = precision_recall_fscore_support(
+        y_true, y_pred, average="macro", zero_division=0,
+    )
     return {
         "micro_f1": float(f1_score(y_true, y_pred, average="micro", zero_division=0)),
         "macro_f1": float(f1_score(y_true, y_pred, average="macro", zero_division=0)),
+        "micro_precision": float(micro_precision),
+        "micro_recall": float(micro_recall),
+        "macro_precision": float(macro_precision),
+        "macro_recall": float(macro_recall),
+        "macro_f0_5": float(fbeta_score(y_true, y_pred, beta=0.5, average="macro", zero_division=0)),
         "samples_f1": float(f1_score(y_true, y_pred, average="samples", zero_division=0)),
         "subset_accuracy": float(accuracy_score(y_true, y_pred)),
         "hamming_loss": float(hamming_loss(y_true, y_pred)),
@@ -102,6 +150,10 @@ def _metrics(y_true: np.ndarray, y_pred: np.ndarray) -> dict[str, Any]:
         },
         "per_class_f1": {
             label: float(class_f1[i]) for i, label in enumerate(LABELS)
+        },
+        "per_class_f0_5": {
+            label: float(fbeta_score(y_true[:, i], y_pred[:, i], beta=0.5, zero_division=0))
+            for i, label in enumerate(LABELS)
         },
         "samples": int(len(y_true)),
     }
@@ -194,11 +246,13 @@ def train_neural_model(
             "process_peak_rss_megabytes": _peak_rss_megabytes(),
         },
         "cross_validation": cross_validation,
+        "threshold_objective": "Per-label F0.5 (precision-oriented); duplicate normalized sentences are grouped during calibration.",
         "validation_tuned_thresholds": dict(zip(LABELS, thresholds, strict=True)),
         "limitations": [
             "This version performs sentence-level classification only.",
             "CMLGED has no exact error-span annotations or corrected sentence targets.",
             "No correction or localization claim is made by this model.",
+            "Thresholds favor precision to reduce false-positive category predictions; this may reduce recall.",
             "The corpus contains Traditional Chinese learner writing from Taiwan.",
             "A negative prediction is not proof that a sentence is error-free.",
         ],
