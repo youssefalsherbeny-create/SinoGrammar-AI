@@ -110,7 +110,7 @@ A first v2 implementation is now committed on the isolated development branch:
 - Character n-gram TF-IDF front-end capped at 20,000 features.
 - One-hidden-layer, 64-unit ReLU MLP trained with Adam, using the existing scikit-learn dependency (no PyTorch or large-model download).
 - Four-output multi-label prediction for M/R/S/W.
-- Four thresholds tuned jointly on an internal validation split using macro F0.5, exact-set accuracy, and predicted-label-count calibration; normalized duplicate sentences are grouped so they cannot cross the calibration split.
+- Per-label F0.5 thresholds plus a shared validation-tuned offset balancing macro F0.5, exact-set accuracy, and predicted-label-count calibration; normalized duplicate sentences are grouped so they cannot cross the calibration split.
 - Five-fold held-out evaluation, per-fold reporting, compressed model artifact, and measured artifact size/training time.
 - Separate preview entrypoint (app_v2.py) and separate development workflow.
 - Lint, compilation, unit tests, dataset download, model training and artifact packaging are checked by the isolated GitHub Actions workflow. The latest workflow run must pass before the package is considered ready.
