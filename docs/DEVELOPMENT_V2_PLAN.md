@@ -4,66 +4,98 @@
 
 - Production branch: `main`.
 - Development branch: `development`.
-- Streamlit production app must remain configured to deploy from `main`.
-- Do not merge, rebase, or push development work to `main` until the owner has reviewed and explicitly approved the completed changes.
-- All v2 experiments, model artifacts, dependencies, app changes, and tests belong on `development` until approval.
+- The existing Streamlit production app must remain configured to deploy from `main`.
+- Never merge, rebase, or push v2 work to `main` without the owner's explicit approval.
+- All v2 code, experiments, model artifacts, dependencies, and tests stay on `development` until approval.
 
-## Current v1 baseline
+## v1 baseline (preserve unchanged)
 
-The existing v1 system is a multi-label sentence-level classifier trained on the CMLGED corpus:
+- Dataset: CMLGED, 19,546 Traditional Chinese learner sentences.
 - Labels: M (missing), R (redundant), S (selection), W (word order).
-- 19,546 Traditional Chinese learner sentences.
-- Four sentence-level binary labels per example.
-- Current model: character TF-IDF (1–3) + One-vs-Rest LinearSVC.
-- The current corpus representation used by this project does not contain character/word error spans or corrected target sentences.
+- Model: character TF-IDF n-grams (1–3) + One-vs-Rest LinearSVC.
+- Task: sentence-level multi-label classification only.
+- Current CMLGED representation has no exact error-span annotations or corrected target sentence for each row.
 
-The v1 classifier and its reported evaluation results must be preserved as a baseline. Do not change its metrics or claim that it performs localization or correction.
+Keep all v1 metrics, code, model assets, and app behavior unchanged. Never describe v1 as performing span localization or correction.
 
-## v2 target
+## v2 product target
 
-For a user sentence, the intended workflow is:
-1. Predict one or more supported error categories.
-2. Identify candidate character/word spans associated with the error.
-3. Explain the likely issue in understandable language.
-4. Suggest a corrected sentence when evidence supports a correction.
-5. Clearly distinguish model predictions from verified linguistic facts and allow an abstain/uncertain result.
+For an input sentence:
+1. Detect supported error categories.
+2. Identify candidate character/token spans, with an explicit uncertain/abstain state.
+3. Explain the evidence in accessible language.
+4. Generate a corrected sentence only when the model has sufficient evidence.
+5. Show that localization and correction are model predictions, not guaranteed linguistic truth.
 
-Localization and correction are separate tasks and require separate evaluation.
+Classification, localization, and correction are distinct tasks and must be evaluated separately.
 
-## Data feasibility findings
+## Research review: datasets and permissions
 
-- CMLGED provides sentence-level M/R/S/W labels. Those labels alone cannot supervise exact error-span localization or sentence correction.
-- A correction corpus can provide source/corrected sentence pairs. Edit alignment can derive candidate spans, but alignments can be ambiguous and are not equivalent to expert span annotations.
-- Candidate public resources identified for further license/schema review:
-  - MuCGEC: Chinese learner sentences with multiple human correction references.
-  - YACLC: Chinese learner sentences with grammatical and fluency corrections; its repository states non-commercial research restrictions and permission requirements for broader use.
-  - Chinese Word Ordering Errors Detection and Correction Corpus: a smaller Simplified Chinese word-order corpus with two corrected references, scoped to word-order edits.
-  - FCGEC: a fine-grained Chinese grammatical error detection/correction corpus, but its domain and annotation distribution differ from CMLGED's learner-writing domain.
+### FCGEC — best currently inspectable candidate for a research prototype
 
-No external corpus is to be downloaded into this repository, redistributed, or used for training until its authoritative license, access conditions, schema, and compatibility have been checked.
+Official repository: https://github.com/xlxwalex/FCGEC
 
-## Proposed implementation sequence
+The authors report 41,340 sentences, with 36,340 train / 2,000 validation / 3,000 test. The corpus uses native-speaker material (school exam sentences and news aggregation sources), not primarily Chinese-as-a-foreign-language learner writing. It includes error detection, seven-way type identification, and correction. The authors also document a filtered training file to address source overlap/leakage with validation and test sets.
 
-1. Inspect candidate corpora and document license, data format, language variety, domain, annotation quality, and access requirements.
-2. Build a reproducible data adapter that does not modify the v1 CMLGED loader or v1 artifacts.
-3. Establish train/validation/test splits that avoid leakage and preserve source-document grouping where available.
-4. Prototype edit alignment and span extraction from human correction references; mark ambiguous alignments and support abstention.
-5. Train/evaluate a correction component separately from the v1 classifier.
-6. Evaluate localization and correction with task-appropriate metrics and manual error analysis.
-7. Add v2-only UI behind separate modules/configuration on this branch.
-8. Run tests and deployment smoke tests on a separate preview app before proposing any merge.
+Important limitation: the repository's README explicitly says FCGEC data may be used only for non-commercial academic research. The repository advertises an Apache-2.0 code license, but that must not be misread as making the corpus commercially reusable. Do not redistribute the corpus or bundle it in this project. If the project is ever used commercially, obtain permission or replace the dataset.
 
-## Acceptance gates before v2 can replace v1
+The seven FCGEC error types do not map one-to-one to CMLGED's four M/R/S/W labels. Treat FCGEC as a correction/localization research source, not as a source of automatically interchangeable CMLGED labels. Expect domain and script/variety differences.
 
-- Reproducible training and evaluation.
-- No test-set leakage.
-- Dataset licenses and attribution documented.
-- Localization evaluated separately from sentence classification.
-- Correction quality evaluated against held-out human references.
-- No fabricated confidence percentages; calibration is required before probabilities are shown.
-- Existing v1 tests and metrics remain unchanged.
-- Owner reviews the preview app and explicitly approves merging into `main`.
+### MuCGEC — promising learner-domain evaluation source, but access conditions need care
 
-## Current status
+Official repository: https://github.com/HillZhang1999/MuCGEC
 
-Planning and dataset feasibility review only. No v2 model has been trained, no correction quality has been established, and no production app files have been changed.
+Its published description reports multi-source Chinese learner sentences with multiple human correction references. The public README describes a development set with references and a test set without references; it also says overlapping training sentences must be filtered. The repository points to data-sharing/access arrangements and an external download source. Do not assume that public GitHub code means unrestricted training-data redistribution or unrestricted use. Do not download or train on it until its data agreement and source terms are verified.
+
+### YACLC and other corpora
+
+YACLC has been described as learner writing with correction annotations, but use conditions require explicit review and may restrict use beyond non-commercial research. Do not use it until the authoritative terms and access process are verified.
+
+### Decision
+
+- FCGEC is the first candidate to prototype against, strictly for non-commercial academic research and without redistributing its data.
+- MuCGEC is a later candidate only after its data agreement/access terms are verified.
+- Do not combine corpora blindly. Record script variety, learner/native domain, annotation schema, and split provenance.
+- Do not download external datasets into this repository until the adapter and license notes are ready. The v1 CMLGED source remains untouched.
+
+## Model strategy: genuine learned inference, not lookup
+
+A table of memorized examples or nearest-neighbor retrieval is not an acceptable v2 model.
+
+The intended system is a learned neural correction model that takes an unseen sentence as input and generates a candidate correction. Error localization can be derived from source-vs-generated-output edit alignment, but this is a candidate explanation, not a gold span annotation. Ambiguous alignments must be marked uncertain.
+
+Candidate open-weight model for feasibility testing: `shibing624/chinese-text-correction-1.5b` (model card advertises Apache-2.0 and a Qwen2.5-1.5B-Instruct base). This is a genuine pretrained generative model, but it is not yet selected or integrated. Verify the model card, upstream base-model terms, actual artifact size, inference requirements, and deployment compatibility before use. A 1.5B model may exceed the memory/latency limits of free Streamlit Community Cloud; free hosting must not be promised until load and latency tests pass.
+
+A model that generates language is not automatically reliable or explainable. Avoid claiming human-like reasoning or guaranteed correctness. Use constrained task prompts/decoding, preserve the original sentence, support abstention, and evaluate on held-out data.
+
+## Implementation sequence
+
+1. Finish dataset/license/schema review and record the chosen legal use.
+2. Build a separate v2 data adapter; never change the v1 loader or model.
+3. Use the official filtered train split where provided; verify duplicates and source leakage.
+4. Create reproducible validation and held-out test protocols.
+5. Prototype a neural correction model and measure real inference memory/latency.
+6. Derive candidate spans by source-output alignment; manually inspect ambiguous edits.
+7. Evaluate correction with the corpus' recommended scorer (including character-level F0.5 where appropriate), plus exact match and human error analysis. Evaluate localization separately.
+8. Add a v2-only interface that displays categories, candidate spans, explanation, correction, and uncertainty.
+9. Run regression tests and a separate preview deployment. Only after owner review may v2 be proposed for merge.
+
+## Acceptance gates
+
+- Reproducible code, data preparation, and evaluation.
+- No train/test leakage.
+- Data/model licenses and attribution documented.
+- Baseline comparisons against v1 and published/available baselines where comparable.
+- Correction and localization metrics reported separately.
+- No made-up confidence percentages; probabilities only after calibration.
+- Test cases include correct sentences, ambiguous sentences, and no-change cases to measure over-correction.
+- v1 CI and metrics remain unchanged.
+- Owner reviews and explicitly approves any production merge.
+
+## Current status (2027-01-01)
+
+- The isolated `development` branch exists.
+- Research review has identified FCGEC as a possible non-commercial academic research corpus, with explicit restrictions; MuCGEC/YACLC remain pending terms verification.
+- No dataset has been copied into this repository.
+- No v2 model has been trained or selected for deployment.
+- No production files, `main`, or the existing Streamlit app have been changed.
