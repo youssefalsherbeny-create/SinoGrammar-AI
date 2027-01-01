@@ -44,7 +44,7 @@ No PyTorch, GPU, external model API, or large pretrained language model is requi
 - Each fold is held out once for evaluation.
 - For each held-out fold, thresholds are selected using an internal split of the remaining training folds.
 - Normalized duplicate sentences are grouped during threshold calibration to prevent identical text appearing in both calibration partitions.
-- All four label thresholds are tuned jointly on validation data using a composite objective that balances macro F0.5, exact label-set accuracy and predicted-label-count calibration. This specifically addresses the first run's excessive multi-label predictions.
+- Each label first receives an F0.5 threshold. A single shared offset is then selected on validation data to balance macro F0.5, exact label-set accuracy and predicted-label-count calibration. This specifically addresses the first run's excessive multi-label predictions while keeping calibration computationally light.
 - Final deployment thresholds are calibrated on a grouped internal split of all available training examples.
 
 This protocol does not establish generalization to other datasets, writing systems, learner populations, or Simplified Chinese.
