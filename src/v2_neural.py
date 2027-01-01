@@ -50,38 +50,21 @@ def build_neural_pipeline(
     return Pipeline([("tfidf", vectorizer), ("neural", network)])
 
 
-def _threshold_objective(
-    y_true: np.ndarray, probabilities: np.ndarray, thresholds: np.ndarray,
-) -> float:
-    """Balance micro-F1, macro-F1, and exact-set accuracy during calibration."""
-    predicted = (probabilities >= thresholds).astype(np.int8)
-    return (
-        0.35 * f1_score(y_true, predicted, average="micro", zero_division=0)
-        + 0.35 * f1_score(y_true, predicted, average="macro", zero_division=0)
-        + 0.30 * accuracy_score(y_true, predicted)
-    )
-
-
-def _best_thresholds(y_true: np.ndarray, probabilities: np.ndarray) -> list[float]:
-    """Tune per-label thresholds while accounting for exact multi-label accuracy."""
-    candidates = np.arange(0.20, 0.801, 0.025)
-    thresholds = np.full(len(LABELS), 0.5, dtype=float)
-    for _ in range(3):
-        for index in range(len(LABELS)):
-            best_threshold = float(thresholds[index])
-            best_score = _threshold_objective(y_true, probabilities, thresholds)
-            for candidate in candidates:
-                trial = thresholds.copy()
-                trial[index] = candidate
-                score = _threshold_objective(y_true, probabilities, trial)
-                if score > best_score + 1e-12 or (
-                    abs(score - best_score) <= 1e-12
-                    and abs(float(candidate) - 0.5) < abs(best_threshold - 0.5)
-                ):
-                    best_score = float(score)
-                    best_threshold = float(candidate)
-            thresholds[index] = best_threshold
-    return thresholds.tolist()
+def _best_f1_thresholds(y_true: np.ndarray, probabilities: np.ndarray) -> list[float]:
+    """Tune each label's threshold to maximize its validation F1 score."""
+    thresholds: list[float] = []
+    for index in range(len(LABELS)):
+        best_threshold, best_score = 0.5, -1.0
+        for threshold in np.arange(0.15, 0.751, 0.025):
+            predicted = (probabilities[:, index] >= threshold).astype(int)
+            score = f1_score(y_true[:, index], predicted, zero_division=0)
+            if score > best_score + 1e-12 or (
+                abs(score - best_score) <= 1e-12
+                and abs(float(threshold) - 0.5) < abs(best_threshold - 0.5)
+            ):
+                best_score, best_threshold = float(score), float(threshold)
+        thresholds.append(best_threshold)
+    return thresholds
 
 
 def _split_for_thresholds(
@@ -96,7 +79,7 @@ def _split_for_thresholds(
         max_iter=max_iter, random_state=random_state,
     )
     calibration_model.fit(x_train, y_train)
-    return _best_thresholds(y_valid, np.asarray(calibration_model.predict_proba(x_valid)))
+    return _best_f1_thresholds(y_valid, np.asarray(calibration_model.predict_proba(x_valid)))
 
 
 def _metrics(y_true: np.ndarray, y_pred: np.ndarray) -> dict[str, Any]:
@@ -193,13 +176,13 @@ def train_neural_model(
             "64-unit ReLU MLP + multi-label sigmoid outputs"
         ),
         "task": "CMLGED four-label sentence-level classification",
-        "version": "2.0.1",
+        "version": "2.0.2",
     }
     joblib.dump(artifact, V2_MODEL_PATH, compress=3)
     elapsed = time.perf_counter() - started
     size = V2_MODEL_PATH.stat().st_size
     metrics = {
-        "project": "SinoGrammar AI", "version": "2.0.1-neural-classifier",
+        "project": "SinoGrammar AI", "version": "2.0.2-neural-classifier",
         "dataset": "CMLGED", "dataset_rows": int(len(dataset)),
         "labels": list(LABELS), "model": artifact["architecture"],
         "training": {
