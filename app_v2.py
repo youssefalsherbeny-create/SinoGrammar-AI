@@ -5,7 +5,8 @@ import json
 
 import streamlit as st
 
-from src.model import METRICS_PATH
+from src.data import LABELS
+from src.model import METRICS_PATH, load_trained_model
 from src.v2_neural import V2_METRICS_PATH, load_v2_artifact, predict_v2
 
 LABEL_INFO = {
@@ -152,6 +153,11 @@ def get_v2_artifact():
     return load_v2_artifact()
 
 
+@st.cache_resource(show_spinner=False)
+def get_v1_model():
+    return load_trained_model()
+
+
 @st.cache_data(show_spinner=False)
 def get_baseline_metrics():
     if not METRICS_PATH.is_file():
@@ -216,6 +222,16 @@ def main() -> None:
         )
         st.stop()
 
+    try:
+        baseline_model = get_v1_model()
+    except Exception as exc:
+        baseline_model = None
+        st.warning(
+            "The Linear SVM reference model is unavailable; the neural model "
+            "can still be tested on its own."
+        )
+        st.caption(f"Reference-model detail: {exc}")
+
     st.caption(f"Architecture: {artifact['architecture']}")
     sentence = st.text_area(
         "Chinese learner sentence",
@@ -234,21 +250,37 @@ def main() -> None:
         elif not contains_chinese(cleaned):
             st.warning("The input must contain Chinese characters.")
         else:
-            with st.spinner("Analyzing with the neural model…"):
+            with st.spinner("Analyzing with both learned models…"):
                 result = predict_v2(artifact, [cleaned])[0]
-            st.markdown("### Predicted categories")
-            if result["labels"]:
-                columns = st.columns(min(len(result["labels"]), 2))
-                for index, label in enumerate(result["labels"]):
-                    title, description = LABEL_INFO[label]
-                    with columns[index % len(columns)]:
+                baseline_labels = []
+                if baseline_model is not None:
+                    baseline_prediction = baseline_model.predict([cleaned])[0]
+                    baseline_labels = [
+                        label for label, value in zip(LABELS, baseline_prediction, strict=True)
+                        if int(value) == 1
+                    ]
+            st.markdown("### Model predictions")
+            columns = st.columns(2)
+            with columns[0]:
+                st.markdown("**Linear SVM baseline**")
+                if baseline_model is None:
+                    st.info("Reference model unavailable.")
+                elif baseline_labels:
+                    for label in baseline_labels:
+                        title, description = LABEL_INFO[label]
                         st.markdown(f"**{label} · {title}**")
                         st.write(description)
-            else:
-                st.info(
-                    "No supported category crossed its decision threshold. "
-                    "This does not prove that the sentence is correct."
-                )
+                else:
+                    st.info("No supported category predicted. This does not prove the sentence is correct.")
+            with columns[1]:
+                st.markdown("**Neural MLP model**")
+                if result["labels"]:
+                    for label in result["labels"]:
+                        title, description = LABEL_INFO[label]
+                        st.markdown(f"**{label} · {title}**")
+                        st.write(description)
+                else:
+                    st.info("No supported category crossed its decision threshold. This does not prove the sentence is correct.")
             with st.expander("Model output scores"):
                 st.caption(
                     "These are uncalibrated model scores, not verified "
