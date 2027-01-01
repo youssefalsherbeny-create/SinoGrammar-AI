@@ -5,8 +5,7 @@ import json
 
 import streamlit as st
 
-from src.data import LABELS
-from src.model import METRICS_PATH, load_trained_model
+from src.model import METRICS_PATH
 from src.v2_neural import V2_METRICS_PATH, load_v2_artifact, predict_v2
 
 LABEL_INFO = {
@@ -153,11 +152,6 @@ def get_v2_artifact():
     return load_v2_artifact()
 
 
-@st.cache_resource(show_spinner=False)
-def get_v1_model():
-    return load_trained_model()
-
-
 @st.cache_data(show_spinner=False)
 def get_baseline_metrics():
     if not METRICS_PATH.is_file():
@@ -222,16 +216,6 @@ def main() -> None:
         )
         st.stop()
 
-    try:
-        baseline_model = get_v1_model()
-    except Exception as exc:
-        baseline_model = None
-        st.warning(
-            "The Linear SVM reference model is unavailable; the neural model "
-            "can still be tested on its own."
-        )
-        st.caption(f"Reference-model detail: {exc}")
-
     st.caption(f"Architecture: {artifact['architecture']}")
     sentence = st.text_area(
         "Chinese learner sentence",
@@ -250,37 +234,21 @@ def main() -> None:
         elif not contains_chinese(cleaned):
             st.warning("The input must contain Chinese characters.")
         else:
-            with st.spinner("Analyzing with both learned models…"):
+            with st.spinner("Analyzing with the neural model…"):
                 result = predict_v2(artifact, [cleaned])[0]
-                baseline_labels = []
-                if baseline_model is not None:
-                    baseline_prediction = baseline_model.predict([cleaned])[0]
-                    baseline_labels = [
-                        label for label, value in zip(LABELS, baseline_prediction, strict=True)
-                        if int(value) == 1
-                    ]
-            st.markdown("### Model predictions")
-            columns = st.columns(2)
-            with columns[0]:
-                st.markdown("**Linear SVM baseline**")
-                if baseline_model is None:
-                    st.info("Reference model unavailable.")
-                elif baseline_labels:
-                    for label in baseline_labels:
-                        title, description = LABEL_INFO[label]
+            st.markdown("### Neural model prediction")
+            if result["labels"]:
+                columns = st.columns(min(len(result["labels"]), 2))
+                for index, label in enumerate(result["labels"]):
+                    title, description = LABEL_INFO[label]
+                    with columns[index % len(columns)]:
                         st.markdown(f"**{label} · {title}**")
                         st.write(description)
-                else:
-                    st.info("No supported category predicted. This does not prove the sentence is correct.")
-            with columns[1]:
-                st.markdown("**Neural MLP model**")
-                if result["labels"]:
-                    for label in result["labels"]:
-                        title, description = LABEL_INFO[label]
-                        st.markdown(f"**{label} · {title}**")
-                        st.write(description)
-                else:
-                    st.info("No supported category crossed its decision threshold. This does not prove the sentence is correct.")
+            else:
+                st.info(
+                    "No supported category crossed its decision threshold. "
+                    "This does not prove the sentence is correct."
+                )
             with st.expander("Model output scores"):
                 st.caption(
                     "These are uncalibrated model scores, not verified "
@@ -315,9 +283,15 @@ def main() -> None:
             first.metric("Micro F1", f"{evaluation['micro_f1']:.3f}")
             second.metric("Macro F1", f"{evaluation['macro_f1']:.3f}")
             third.metric("Subset accuracy", f"{evaluation['subset_accuracy']:.3f}")
-            fourth, fifth = st.columns(2)
+            fourth, fifth, sixth = st.columns(3)
             fourth.metric("Hamming loss", f"{evaluation['hamming_loss']:.3f}")
             fifth.metric("Sample F1", f"{evaluation['samples_f1']:.3f}")
+            sixth.metric("Macro F0.5", f"{evaluation['macro_f0_5']:.3f}")
+            st.caption(
+                f"Average predicted labels per sentence: "
+                f"{evaluation['average_predicted_labels']:.2f} · "
+                f"Observed dataset average: {evaluation['average_true_labels']:.2f}"
+            )
             st.caption(
                 f"{evaluation['samples']:,} held-out examples · "
                 f"Model artifact: "
@@ -366,10 +340,22 @@ def main() -> None:
                     hide_index=True,
                     use_container_width=True,
                 )
+                micro_winner = (
+                    "Neural MLP" if evaluation["micro_f1"] > baseline["micro_f1"]
+                    else "Linear SVM"
+                )
+                macro_winner = (
+                    "Neural MLP" if evaluation["macro_f1"] > baseline["macro_f1"]
+                    else "Linear SVM"
+                )
+                exact_winner = (
+                    "Neural MLP" if evaluation["subset_accuracy"] > baseline["subset_accuracy"]
+                    else "Linear SVM"
+                )
                 st.caption(
-                    "The models trade off metrics. The neural model has higher "
-                    "micro F1 in this run; the SVM baseline has higher macro F1 "
-                    "and exact-match accuracy. Neither model dominates every metric."
+                    f"Metric leaders — Micro F1: {micro_winner}; "
+                    f"Macro F1: {macro_winner}; Exact-match: {exact_winner}. "
+                    "No single metric establishes overall superiority."
                 )
         except (OSError, ValueError, KeyError, json.JSONDecodeError):
             st.warning("The evaluation report could not be read.")
