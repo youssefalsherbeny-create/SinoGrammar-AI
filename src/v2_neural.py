@@ -82,13 +82,13 @@ def _joint_thresholds(
     """Tune all four thresholds jointly to reduce false positives and set errors."""
     if y_true.ndim != 2 or probabilities.shape != y_true.shape:
         raise ValueError("Truth and probability arrays must have the same 2D shape.")
-    candidates = np.arange(0.10, 0.951, 0.025)
+    candidates = np.arange(0.10, 0.951, 0.05)
     best_global: tuple[float, float, float, float, float] | None = None
     best_thresholds: np.ndarray | None = None
 
-    for initial in (0.35, 0.50, 0.65, 0.80):
+    for initial in (0.35, 0.55, 0.75):
         thresholds = np.full(y_true.shape[1], initial, dtype=float)
-        for _ in range(5):
+        for _ in range(3):
             changed = False
             for label_index in range(y_true.shape[1]):
                 local_thresholds = thresholds.copy()
