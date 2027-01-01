@@ -1,6 +1,6 @@
 # SinoGrammar AI
 
-**A Chinese learner grammar error-type classification research prototype**
+**A Chinese learner grammar analysis research prototype**
 
 **Live demo:** Not deployed yet. The app is ready to deploy from GitHub using [Streamlit Community Cloud](https://share.streamlit.io/); see [DEPLOYMENT.md](DEPLOYMENT.md).
 
@@ -86,6 +86,19 @@ python -m streamlit run app.py
 
 Streamlit prints a local URL (normally http://localhost:8501). Open it in your browser.
 
+## Isolated v2 neural development
+
+The `development` branch contains a separate compact neural-classifier experiment. It does not replace v1 or change the production Streamlit app.
+
+- Architecture: character TF-IDF features (up to 20,000) feeding a trained one-hidden-layer ReLU MLP (64 units) for four-label prediction.
+- Training: scikit-learn MLPClassifier with Adam; label-specific decision thresholds are tuned on an internal validation split, never on the held-out evaluation fold.
+- Evaluation: five-fold held-out evaluation with aggregate and per-fold metrics.
+- Resource target: no PyTorch or large language model dependency; compressed model artifact is measured after training. Actual artifact size and training time are written to `artifacts/v2/metrics.json`.
+- Run locally after the official CMLGED files are available: `python -m scripts.train_v2_neural`.
+- Preview locally after training: `streamlit run app_v2.py`.
+
+This is a genuine trained neural classifier, not a lookup table, but it is still a sentence-level classifier. It does **not** yet generate corrections or claim exact error-span localization. CMLGED contains category labels, not corrected sentence pairs or character-span annotations. Those features require an additional appropriately licensed, schema-compatible corpus and separate evaluation. The v2 workflow runs only on the `development` branch and uploads its model/report as a temporary workflow artifact; it does not publish a release or deploy the live app.
+
 ## Evaluation
 
 The training pipeline writes `artifacts/metrics.json`, including:
@@ -131,6 +144,7 @@ This prototype was built in one evening with AI assistance (ChatGPT). The design
 ```text
 SinoGrammar-AI/
 ├── .github/workflows/ci.yml
+├── .github/workflows/v2-development.yml
 ├── .streamlit/config.toml
 ├── .vscode/
 ├── artifacts/
@@ -138,6 +152,7 @@ SinoGrammar-AI/
 ├── scripts/
 │   ├── download_data.py
 │   ├── train_model.py
+│   └── train_v2_neural.py
 │   └── package_project.py
 ├── src/
 │   ├── __init__.py
@@ -148,6 +163,7 @@ SinoGrammar-AI/
 │   ├── test_data.py
 │   └── test_model.py
 ├── app.py
+├── app_v2.py                    # isolated neural preview
 ├── render.yaml
 ├── DEPLOYMENT.md
 ├── requirements.txt
