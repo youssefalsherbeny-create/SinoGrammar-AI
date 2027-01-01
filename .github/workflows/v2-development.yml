@@ -44,6 +44,7 @@ jobs:
           name: sinogrammar-v2-neural-model
           path: |
             artifacts/v2/sinogrammar_neural_v2.joblib
+            artifacts/v2/sinogrammar_neural_v2.joblib.sha256
             artifacts/v2/metrics.json
           if-no-files-found: error
           retention-days: 30
