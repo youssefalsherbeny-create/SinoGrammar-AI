@@ -271,7 +271,7 @@ def train_neural_model(
     model_checksum = hashlib.sha256(V2_MODEL_PATH.read_bytes()).hexdigest()
     checksum_path = V2_MODEL_PATH.with_suffix(V2_MODEL_PATH.suffix + ".sha256")
     checksum_path.write_text(
-        f"{model_checksum}  {V2_MODEL_PATH.name}\\n", encoding="utf-8",
+        f"{model_checksum}  {V2_MODEL_PATH.name}\n", encoding="utf-8",
     )
     elapsed = time.perf_counter() - started
     size = V2_MODEL_PATH.stat().st_size
