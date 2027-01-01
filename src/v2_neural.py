@@ -211,7 +211,7 @@ def train_neural_model(
             "process_peak_rss_megabytes": _peak_rss_megabytes(),
         },
         "cross_validation": cross_validation,
-        "calibrated_thresholds": dict(zip(LABELS, thresholds, strict=True)),
+        "validation_tuned_thresholds": dict(zip(LABELS, thresholds, strict=True)),
         "limitations": [
             "This version performs sentence-level classification only.",
             "CMLGED has no exact error-span annotations or corrected sentence targets.",
