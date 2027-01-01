@@ -209,10 +209,11 @@ def main() -> None:
 
     try:
         artifact = get_v2_artifact()
-    except FileNotFoundError:
+    except (FileNotFoundError, ValueError) as exc:
+        st.error(f"The neural model could not be loaded safely: {exc}")
         st.info(
-            "The neural model has not been packaged yet. "
-            "Run python -m scripts.train_v2_neural after obtaining the official dataset."
+            "Use the complete v2 preview package or rebuild the model with "
+            "python -m scripts.train_v2_neural."
         )
         st.stop()
 
