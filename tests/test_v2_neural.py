@@ -2,7 +2,12 @@ import numpy as np
 import pytest
 
 from src.data import LABELS
-from src.v2_neural import _best_f1_thresholds, build_neural_pipeline, predict_v2
+from src.v2_neural import (
+    _best_precision_thresholds,
+    _grouped_validation_split,
+    build_neural_pipeline,
+    predict_v2,
+)
 
 
 def test_neural_pipeline_fits_and_predicts_four_labels():
@@ -25,18 +30,36 @@ def test_neural_pipeline_fits_and_predicts_four_labels():
     assert ((scores >= 0) & (scores <= 1)).all()
 
 
-def test_threshold_calibration_returns_four_bounded_values():
+def test_precision_oriented_threshold_calibration_returns_bounded_values():
     truth = np.array([
         [1, 0, 0, 0], [1, 1, 0, 0], [0, 1, 1, 0], [0, 0, 1, 1],
+        [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1],
     ], dtype=np.int8)
     probabilities = np.array([
         [0.9, 0.1, 0.2, 0.1], [0.8, 0.7, 0.1, 0.2],
         [0.2, 0.8, 0.9, 0.1], [0.1, 0.2, 0.8, 0.9],
+        [0.7, 0.2, 0.3, 0.1], [0.2, 0.6, 0.2, 0.2],
+        [0.2, 0.2, 0.7, 0.2], [0.1, 0.2, 0.2, 0.7],
     ])
-    thresholds = _best_f1_thresholds(truth, probabilities)
+    thresholds = _best_precision_thresholds(truth, probabilities)
     assert len(thresholds) == len(LABELS)
-    assert all(0.15 <= threshold <= 0.75 for threshold in thresholds)
+    assert all(0.10 <= threshold <= 0.95 for threshold in thresholds)
 
+
+def test_calibration_split_keeps_duplicate_sentences_in_one_partition():
+    sentences = [
+        "我 喜歡 中文", "他 去 學校", "我 喜歡 中文", "她 看 書",
+        "他 去 學校", "我們 學習 中文", "今天 天氣 好", "她 看 書",
+        "我們 學習 中文", "我 去 商店", "今天 天氣 好", "他 看 電影",
+        "我 去 商店", "她 喜歡 音樂", "他 看 電影", "她 喜歡 音樂",
+    ]
+    labels = np.tile(np.array([[1, 0, 0, 0]], dtype=np.int8), (len(sentences), 1))
+    x_train, x_valid, _, _ = _grouped_validation_split(
+        sentences, labels, random_state=42,
+    )
+    assert set(map("".join, [s.split() for s in x_train])).isdisjoint(
+        set(map("".join, [s.split() for s in x_valid]))
+    )
 
 
 def test_predict_v2_returns_categories_and_raw_scores():
