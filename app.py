@@ -144,13 +144,16 @@ def main() -> None:
     
     try:
         model = get_model()
-    except (FileNotFoundError, ModuleNotFoundError, AttributeError, OSError, ValueError) as exc:
-        st.error("The trained model could not be loaded.")
-        st.code(
-            "python -m pip install -r requirements.txt\n"
-            "python -m scripts.download_data\n"
-            "python -m scripts.train_model",
-            language="powershell",
+    except Exception as exc:
+        st.error(
+            "The pretrained model could not be loaded. Check the app logs and "
+            "confirm that the GitHub Release 'sinogrammar-model-v1' contains "
+            "the model and SHA-256 checksum assets."
+        )
+        st.caption(
+            "For local training reproduction, install the dependencies and run "
+            "'python -m scripts.download_data' followed by "
+            "'python -m scripts.train_model'."
         )
         st.caption(f"Technical detail: {exc}")
         st.stop()
@@ -257,10 +260,6 @@ def main() -> None:
         "SinoGrammar AI · Research prototype · "
         "Dataset: CMLGED · Source code license: MIT (dataset terms remain separate)"
     )
-
-
-if __name__ == "__main__":
-    main()
 
 
 if __name__ == "__main__":

@@ -11,6 +11,7 @@ OUTPUT_PATH = ARTIFACTS_DIR / "SinoGrammar-AI-VSCode.zip"
 INCLUDE_FILES = [
     "app.py",
     "requirements.txt",
+    "requirements-dev.txt",
     "README.md",
     "START_HERE.txt",
     "LICENSE",

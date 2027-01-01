@@ -2,7 +2,7 @@
 
 **A Chinese learner grammar error-type classification research prototype**
 
-**Live demo:** Not deployed yet. A Render deployment blueprint is included; see [DEPLOYMENT.md](DEPLOYMENT.md).
+**Live demo:** Not deployed yet. The app is ready to deploy from GitHub using [Streamlit Community Cloud](https://share.streamlit.io/); see [DEPLOYMENT.md](DEPLOYMENT.md).
 
 SinoGrammar AI analyzes a Chinese learner sentence and predicts which of four annotated grammatical error categories may be present. It is a **multi-label classification** task: one sentence can receive more than one category.
 
@@ -118,7 +118,9 @@ These are cross-validation results on CMLGED, not a guarantee of real-world perf
 
 ## Deployment
 
-A Render Blueprint is provided in `render.yaml`. It installs the pinned dependencies and starts Streamlit; the app fetches the checksum-verified pretrained model from the GitHub Release if it is not present locally. Training is not performed during the Render build. See [DEPLOYMENT.md](DEPLOYMENT.md) for the deployment steps and limitations. A public demo URL will be added here only after a deployment has completed and been tested.
+The recommended hosting target is **Streamlit Community Cloud**. It can deploy this repository directly from GitHub using `app.py` as the entrypoint and `requirements.txt` for runtime dependencies. Select Python 3.11 in the deployment settings to match the model's training environment. The app downloads the checksum-verified pretrained model from the public GitHub Release `sinogrammar-model-v1` on first startup; it does not download the dataset or train during deployment.
+
+See [DEPLOYMENT.md](DEPLOYMENT.md) for the exact deployment steps and post-deployment checks. A public demo URL will be added here only after deployment has completed and the live app has been tested. The existing `render.yaml` is an optional Render configuration and is not used by Streamlit Community Cloud.
 
 ## How this was built
 
@@ -149,6 +151,7 @@ SinoGrammar-AI/
 ├── render.yaml
 ├── DEPLOYMENT.md
 ├── requirements.txt
+├── requirements-dev.txt
 ├── pyproject.toml
 ├── START_HERE.txt
 └── README.md
@@ -161,6 +164,7 @@ The trained model is published as a checksum-verified GitHub Release asset rathe
 Run these commands before committing changes (using Python 3.11.18 and the pinned requirements):
 
 ```powershell
+python -m pip install -r requirements-dev.txt
 python -m ruff check .
 python -m compileall -q app.py src scripts tests
 python -m pytest -q

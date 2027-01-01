@@ -1,48 +1,50 @@
-# Deploying SinoGrammar AI
+# Deploying SinoGrammar AI with Streamlit Community Cloud
 
 ## Current deployment status
 
-The Render Blueprint is prepared, but the service is **not deployed yet**. No public demo URL exists until a Render service is created, deployed, and tested.
+The repository is prepared for deployment, but the app is **not deployed yet**. No public demo URL exists until Community Cloud has deployed the app and the live interface has been tested.
 
-## Deploy with Render
+## Deploy directly from GitHub
 
-1. Sign in to Render and choose **New → Blueprint**.
-2. Connect the GitHub account that owns `youssefalsherbeny-create/SinoGrammar-AI`.
-3. Select this repository and the `main` branch.
-4. Review the Blueprint named `sinogrammar-ai` and approve its creation.
-5. Wait for the build to install the pinned requirements. The build does not download CMLGED or run training.
-6. The app downloads the prebuilt model and its SHA-256 checksum from the public GitHub Release `sinogrammar-model-v1` on first startup when no local model file is present.
-7. Open the generated `onrender.com` URL and test several Traditional Chinese sample sentences, including a case where no labels are predicted.
-8. Only after the app loads and the health check succeeds, add the real URL to the README's **Live demo** line and set the repository's GitHub Homepage to that same URL.
+1. Open [Streamlit Community Cloud](https://share.streamlit.io/) and sign in with the GitHub account that owns `youssefalsherbeny-create/SinoGrammar-AI`.
+2. If prompted, connect or authorize the Streamlit GitHub app for access to this public repository.
+3. In the workspace, click **Create app**. Choose **Yup, I have an app**.
+4. Select repository `youssefalsherbeny-create/SinoGrammar-AI`, branch `main`, and main file path `app.py`.
+5. Open **Advanced settings** and select **Python 3.11**. The model was trained with Python 3.11.18 and scikit-learn 1.9.1; the exact package versions are pinned in `requirements.txt`.
+6. Click **Deploy** and wait for dependency installation and startup to finish.
+7. Open the generated `streamlit.app` URL and complete the checks below.
 
-## Model release and reproducibility
+No Visual Studio Code session, ZIP upload, dataset download, or model training is required for cloud deployment. Community Cloud installs the runtime packages from the root `requirements.txt` and runs `app.py` from the repository.
 
-- The main-branch GitHub Actions workflow trains the model using the official five CMLGED folds.
-- CI compares the regenerated `artifacts/metrics.json` with the committed snapshot and fails if the metrics drift.
-- After a successful main-branch run, CI publishes the trained model and its SHA-256 checksum as assets in the stable GitHub Release `sinogrammar-model-v1`.
-- The app verifies the checksum before loading a downloaded model.
-- The Render build command only installs the pinned dependencies; inference uses the prebuilt release model and does not perform cross-validation training.
-- The local VS Code ZIP produced by CI includes the model and metrics, so it can run without downloading the model.
+## How the pretrained model is loaded
 
-Render's Blueprint setup and YAML fields are documented at:
-https://render.com/docs/infrastructure-as-code
-https://render.com/docs/blueprint-spec
+- The main-branch GitHub Actions workflow tests the code and trains the model using the five official CMLGED folds.
+- CI verifies that regenerated `artifacts/metrics.json` matches the committed metrics snapshot.
+- After a successful main-branch run, CI publishes the trained model and its SHA-256 checksum to the public GitHub Release `sinogrammar-model-v1`.
+- On first startup, the app downloads both release assets, verifies the SHA-256 checksum, and then loads the model.
+- The dataset is not redistributed in this repository and is not needed for inference.
 
-## Important deployment notes
+## Runtime and development dependencies
 
-- Python is pinned to 3.11.18 and scikit-learn to 1.9.1 to match the model artifact's training environment.
-- Automatic deploys are disabled in the Blueprint to avoid a race between the Render build and CI publishing the new model release. After the main-branch CI run succeeds and the release assets are available, trigger a deploy in Render.
-- A free service may sleep when inactive and can take time to wake up. Check Render's current plan limits before relying on it for a live presentation.
-- Do not put account passwords, API keys, or other secrets in this repository.
+- `requirements.txt` contains only the pinned packages needed to run the Streamlit app.
+- `requirements-dev.txt` includes the runtime requirements plus pytest and Ruff for local development and CI.
+- The CI workflow installs `requirements-dev.txt`; Streamlit Community Cloud uses `requirements.txt`.
 
 ## Final verification checklist
 
-- [ ] Main-branch CI completed successfully.
-- [ ] GitHub Release `sinogrammar-model-v1` contains the model and checksum assets.
-- [ ] Render build completed successfully.
-- [ ] Health check reports the service as healthy.
-- [ ] App loads from the public URL.
-- [ ] A Chinese input is accepted and returns supported labels or the explicit no-prediction message.
-- [ ] Evaluation tab shows the recorded metrics and per-category F1 table.
-- [ ] README Live demo line updated with the verified URL.
-- [ ] GitHub repository Homepage set to the verified URL.
+- [ ] Main-branch GitHub Actions run completed successfully after the latest commit.
+- [ ] Release `sinogrammar-model-v1` contains both `sinogrammar_model.joblib` and `sinogrammar_model.joblib.sha256`.
+- [ ] Streamlit Community Cloud build completed successfully.
+- [ ] The app opens from its public `streamlit.app` URL.
+- [ ] A Traditional Chinese input is accepted and returns supported labels or the explicit no-prediction message.
+- [ ] The Evaluation tab displays the recorded metrics and per-category F1 table.
+- [ ] The app clearly explains its research scope and limitations.
+- [ ] README's Live demo line is updated only after the public URL has been tested.
+
+## Notes
+
+- Community Cloud deployment is separate from GitHub Actions. A successful CI run does not, by itself, mean that a public app has been deployed.
+- The app updates from the connected GitHub repository when changes are pushed to the selected branch.
+- Community Cloud resource limits and availability apply; check its current documentation before relying on it for a high-stakes live presentation.
+- The existing `render.yaml` is retained as an optional Render configuration. It is not used during Streamlit Community Cloud deployment.
+- Never commit account passwords, API keys, or other secrets to this repository.
