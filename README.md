@@ -2,7 +2,7 @@
 
 **A Chinese learner grammar analysis research prototype**
 
-**Live demo:** Not deployed yet. The app is ready to deploy from GitHub using [Streamlit Community Cloud](https://share.streamlit.io/); see [DEPLOYMENT.md](DEPLOYMENT.md).
+**Live demo (v1):** https://sinogrammar-ai.streamlit.app/ — the stable production app remains on `main`. The new v2 neural preview is isolated on the `development` branch and is not a replacement for the live app.
 
 SinoGrammar AI analyzes a Chinese learner sentence and predicts which of four annotated grammatical error categories may be present. It is a **multi-label classification** task: one sentence can receive more than one category.
 
@@ -37,7 +37,7 @@ This project uses the **Chinese Multi-Label Grammatical Error Detection (CMLGED)
 - Official dataset repository: https://github.com/NYCU-NLP/CMLGED
 - Research paper: Lin, T.-M., Chen, C.-Y., Lee, L.-H., & Tseng, Y.-H. (2022), *Evaluating the Performance of Chinese Multi-Label Grammatical Error Detection Using Deep Neural Networks*, Proceedings of the 30th International Conference on Computers in Education, pp. 524–526.
 
-The corpus reflects Traditional Chinese learner writing in a Taiwanese context. Performance must not be assumed to generalize to Simplified Chinese, native writing, or other learner populations. Dataset access and citation terms belong to the dataset owners; the MIT license in this repository applies to this project's source code only.
+The corpus reflects Traditional Chinese learner writing in a Taiwanese context. Performance must not be assumed to generalize to Simplified Chinese, native writing, or other learner populations. The official repository requests citation but does not expose a separate dataset license file; do not redistribute the corpus or assume unrestricted reuse. The MIT license in this repository applies to this project's source code only.
 
 ## Quick start — Windows / VS Code
 
@@ -91,13 +91,15 @@ Streamlit prints a local URL (normally http://localhost:8501). Open it in your b
 The `development` branch contains a separate compact neural-classifier experiment. It does not replace v1 or change the production Streamlit app.
 
 - Architecture: character TF-IDF features (up to 20,000) feeding a trained one-hidden-layer ReLU MLP (64 units) for four-label prediction.
-- Training: scikit-learn MLPClassifier with Adam; label-specific decision thresholds are tuned on an internal validation split, never on the held-out evaluation fold.
+- Training: scikit-learn MLPClassifier with Adam; per-label thresholds are tuned for precision-oriented F0.5 on an internal validation split. Identical normalized sentences are grouped so duplicates cannot cross the calibration split; the held-out evaluation fold is never used to tune thresholds.
 - Evaluation: five-fold held-out evaluation with aggregate and per-fold metrics.
 - Resource target: no PyTorch or large language model dependency; compressed model artifact is measured after training. Actual artifact size and training time are written to `artifacts/v2/metrics.json`.
-- Run locally after the official CMLGED files are available: `python -m scripts.train_v2_neural`.
-- Preview locally after training: `streamlit run app_v2.py`.
+- Reproduce training after the official CMLGED files are available: `python -m scripts.train_v2_neural`.
+- Build a downloadable project ZIP after training: `python -m scripts.package_v2_preview`.
+- Preview locally when `artifacts/v2/` contains the trained model and metrics: `streamlit run app_v2.py`.
+- The development workflow uploads a complete project ZIP and the standalone model/report as 30-day GitHub Actions artifacts. Download them from the successful v2 workflow run.
 
-This is a genuine trained neural classifier, not a lookup table, but it is still a sentence-level classifier. It does **not** yet generate corrections or claim exact error-span localization. CMLGED contains category labels, not corrected sentence pairs or character-span annotations. Those features require an additional appropriately licensed, schema-compatible corpus and separate evaluation. The v2 workflow runs only on the `development` branch and uploads its model/report as a temporary workflow artifact; it does not publish a release or deploy the live app.
+This is a genuine trained neural classifier, not a lookup table, but it is still a sentence-level classifier. It does **not** yet generate corrections or claim exact error-span localization. CMLGED contains category labels, not corrected sentence pairs or character-span annotations. Those features require an additional appropriately licensed, schema-compatible corpus and separate evaluation. The v2 workflow runs only on the `development` branch. It packages source, tests, documentation, pinned runtime requirements, the model and evaluation report into a downloadable ZIP, and uploads that ZIP as a temporary GitHub Actions artifact. Raw training data, caches, the v1 model binary and virtual environments are excluded. The artifact expires after 30 days; it is not a permanent GitHub Release and does not deploy the live app.
 
 ## Evaluation
 
@@ -182,11 +184,11 @@ Run these commands before committing changes (using Python 3.11.18 and the pinne
 ```powershell
 python -m pip install -r requirements-dev.txt
 python -m ruff check .
-python -m compileall -q app.py src scripts tests
+python -m compileall -q app.py app_v2.py src scripts tests
 python -m pytest -q
 ```
 
-GitHub Actions runs the same code-style, compilation, test, dataset-download, training, and artifact-upload stages for pull requests and pushes to `main`.
+The main-branch workflow protects the v1 production pipeline. The separate v2 workflow runs lint, compilation, tests, CMLGED download, neural training, packaging, and artifact upload only for pushes or pull requests targeting `development`.
 
 ## Limitations and responsible interpretation
 
