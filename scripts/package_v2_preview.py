@@ -20,6 +20,7 @@ REQUIRED = [
     ROOT / "app_v2.py",
     ROOT / "src" / "v2_neural.py",
     ROOT / "artifacts" / "v2" / "sinogrammar_neural_v2.joblib",
+    ROOT / "artifacts" / "v2" / "sinogrammar_neural_v2.joblib.sha256",
     ROOT / "artifacts" / "v2" / "metrics.json",
     ROOT / "requirements.txt",
 ]
