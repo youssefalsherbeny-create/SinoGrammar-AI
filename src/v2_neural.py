@@ -52,34 +52,69 @@ def build_neural_pipeline(
     return Pipeline([("tfidf", vectorizer), ("neural", network)])
 
 
-def _best_precision_thresholds(
+def _joint_threshold_objective(
+    y_true: np.ndarray, probabilities: np.ndarray, thresholds: np.ndarray,
+) -> tuple[float, float, float, float, float]:
+    """Balance macro F0.5, exact label-set accuracy and label-count calibration."""
+    predicted = (probabilities >= thresholds).astype(np.int8)
+    macro_f05 = float(fbeta_score(
+        y_true, predicted, beta=0.5, average="macro", zero_division=0,
+    ))
+    micro_f05 = float(fbeta_score(
+        y_true, predicted, beta=0.5, average="micro", zero_division=0,
+    ))
+    exact = float(accuracy_score(y_true, predicted))
+    count_gap = abs(
+        float(np.mean(np.sum(predicted, axis=1)))
+        - float(np.mean(np.sum(y_true, axis=1)))
+    )
+    harmonic = (
+        2.0 * macro_f05 * exact / (macro_f05 + exact)
+        if macro_f05 + exact > 0 else 0.0
+    )
+    score = harmonic - 0.01 * count_gap
+    return score, exact, macro_f05, micro_f05, -count_gap
+
+
+def _joint_thresholds(
     y_true: np.ndarray, probabilities: np.ndarray,
 ) -> list[float]:
-    """Tune label thresholds with F0.5 to penalize false-positive-heavy outputs.
-
-    The previous F1-only calibration selected very low thresholds for rare
-    labels and predicted nearly every category on most sentences. F0.5 gives
-    precision twice the weight of recall in the beta-squared formulation.
-    """
+    """Tune all four thresholds jointly to reduce false positives and set errors."""
     if y_true.ndim != 2 or probabilities.shape != y_true.shape:
         raise ValueError("Truth and probability arrays must have the same 2D shape.")
-    thresholds: list[float] = []
     candidates = np.arange(0.10, 0.951, 0.025)
-    for index in range(y_true.shape[1]):
-        best_threshold, best_score = 0.5, -1.0
-        for threshold in candidates:
-            predicted = (probabilities[:, index] >= threshold).astype(np.int8)
-            score = fbeta_score(
-                y_true[:, index], predicted, beta=0.5, zero_division=0,
-            )
-            if score > best_score + 1e-12 or (
-                abs(score - best_score) <= 1e-12
-                and abs(float(threshold) - 0.5) < abs(best_threshold - 0.5)
-            ):
-                best_score, best_threshold = float(score), float(threshold)
-        thresholds.append(best_threshold)
-    return thresholds
+    best_global: tuple[float, float, float, float, float] | None = None
+    best_thresholds: np.ndarray | None = None
 
+    for initial in (0.35, 0.50, 0.65, 0.80):
+        thresholds = np.full(y_true.shape[1], initial, dtype=float)
+        for _ in range(5):
+            changed = False
+            for label_index in range(y_true.shape[1]):
+                local_thresholds = thresholds.copy()
+                local_score = _joint_threshold_objective(
+                    y_true, probabilities, local_thresholds,
+                )
+                for candidate in candidates:
+                    trial = thresholds.copy()
+                    trial[label_index] = float(candidate)
+                    score = _joint_threshold_objective(y_true, probabilities, trial)
+                    if score > local_score:
+                        local_score = score
+                        local_thresholds = trial
+                if not np.array_equal(local_thresholds, thresholds):
+                    thresholds = local_thresholds
+                    changed = True
+            if not changed:
+                break
+        score = _joint_threshold_objective(y_true, probabilities, thresholds)
+        if best_global is None or score > best_global:
+            best_global = score
+            best_thresholds = thresholds.copy()
+
+    if best_thresholds is None:
+        raise RuntimeError("Joint threshold search did not produce thresholds.")
+    return [float(value) for value in best_thresholds]
 
 def _grouped_validation_split(
     sentences: list[str], labels: np.ndarray, *, random_state: int,
@@ -119,7 +154,7 @@ def _split_for_thresholds(
     )
     calibration_model.fit(x_train, y_train)
     probabilities = np.asarray(calibration_model.predict_proba(x_valid))
-    return _best_precision_thresholds(y_valid, probabilities)
+    return _joint_thresholds(y_valid, probabilities)
 
 def _metrics(y_true: np.ndarray, y_pred: np.ndarray) -> dict[str, Any]:
     precision, recall, class_f1, _ = precision_recall_fscore_support(
@@ -254,7 +289,7 @@ def train_neural_model(
         },
         "cross_validation": cross_validation,
         "model_sha256": model_checksum,
-        "threshold_objective": "Per-label F0.5 (precision-oriented); duplicate normalized sentences are grouped during calibration.",
+        "threshold_objective": "Joint validation objective balancing macro F0.5, exact label-set accuracy and predicted-label-count calibration; duplicate normalized sentences are grouped during calibration.",
         "validation_tuned_thresholds": dict(zip(LABELS, thresholds, strict=True)),
         "limitations": [
             "This version performs sentence-level classification only.",
